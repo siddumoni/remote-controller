@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Siddu Remote</string>
+    <string name="widget_name">Siddu Remote</string>
+    <string name="widget_description">Control your Sharp TV from the home screen over infrared.</string>
+
+    <string name="label_ok">OK</string>
+
+    <string name="cd_power">Power</string>
+    <string name="cd_volume_up">Volume up</string>
+    <string name="cd_volume_down">Volume down</string>
+    <string name="cd_menu">Menu</string>
+    <string name="cd_settings">TV settings</string>
+    <string name="cd_source">Source</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_ok">OK</string>
+    <string name="cd_play_pause">Play or pause</string>
+    <string name="cd_up">Up</string>
+    <string name="cd_down">Down</string>
+    <string name="cd_left">Left</string>
+    <string name="cd_right">Right</string>
+</resources>
