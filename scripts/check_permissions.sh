@@ -13,7 +13,9 @@ echo "Permissions requested by $(basename "$APK"):"
 echo "${PERMISSIONS:-  (none)}"
 
 # Every permission name found in the APK must be on the allow-list.
-ALLOWED='android.permission.TRANSMIT_IR'
+# The second entry is AndroidX Core's own signature-level permission, scoped to this package, that
+# protects non-exported dynamic receivers. It grants no access to anything outside the app.
+ALLOWED='android.permission.TRANSMIT_IR|com\.siddu\.remote\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 UNEXPECTED="$(echo "$PERMISSIONS" | grep -oE "name='[^']+'" | sed "s/name='//; s/'//" | grep -vxE "$ALLOWED" || true)"
 
 if [ -n "$UNEXPECTED" ]; then
@@ -25,4 +27,4 @@ if echo "$PERMISSIONS" | grep -q "android.permission.INTERNET"; then
   echo "ERROR: INTERNET permission present" >&2
   exit 1
 fi
-echo "OK: only TRANSMIT_IR is requested; no INTERNET permission."
+echo "OK: only TRANSMIT_IR (plus AndroidX's package-private receiver permission) is requested; no INTERNET permission."
