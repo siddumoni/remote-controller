@@ -52,6 +52,12 @@ class CommandRegistryTest {
     }
 
     @Test
+    fun `default profile is the legacy Sharp 15-bit set confirmed on the owner's TV`() {
+        assertSame(SharpProfiles.LEGACY_SHARP_15BIT, SharpProfiles.DEFAULT)
+        assertSame(SharpProfiles.LEGACY_SHARP_15BIT, SharpProfiles.all.first())
+    }
+
+    @Test
     fun `unknown or missing profile ids fall back to the default profile`() {
         assertSame(SharpProfiles.DEFAULT, registry.profile(null))
         assertSame(SharpProfiles.DEFAULT, registry.profile("does_not_exist"))

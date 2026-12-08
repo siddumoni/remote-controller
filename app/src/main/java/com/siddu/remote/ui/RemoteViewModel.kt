@@ -10,10 +10,14 @@ import com.siddu.remote.ir.protocol.CodeParser
 import com.siddu.remote.ir.protocol.CodeProtocol
 import com.siddu.remote.ir.protocol.ParseResult
 import com.siddu.remote.remote.RemoteCommand
+import com.siddu.remote.remote.SendResult
 import com.siddu.remote.remote.SendEvent
 import com.siddu.remote.remote.userMessage
 import com.siddu.remote.utils.toHex
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +36,7 @@ data class CalibrationState(
     val current: String = "",
     val hasOverride: Boolean = false,
     val message: String? = null,
+    val scanning: Boolean = false,
 )
 
 class RemoteViewModel(application: Application) : AndroidViewModel(application) {
@@ -77,6 +82,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     // --- IR test / calibration -------------------------------------------------------------
 
     fun selectCalibrationCommand(command: RemoteCommand) {
+        stopScan()
         viewModelScope.launch(Dispatchers.IO) { loadCalibration(command) }
     }
 
@@ -104,7 +110,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         when (val parsed = CodeParser.parse(state.protocol, state.address, state.commandHex)) {
             is ParseResult.Invalid -> setMessage(parsed.message)
             is ParseResult.Valid -> controller.sendCode(state.command, parsed.code) { result ->
-                setMessage(result.userMessage())
+                setMessage(if (result is SendResult.Sent) "Sent ${parsed.code.describe()}" else result.userMessage())
             }
         }
     }
@@ -118,11 +124,48 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         sendEditorCode()
     }
 
+    private var scanJob: Job? = null
+
+    /**
+     * Code scanner: sends the next command every 1.5 s so the user can watch the TV, stop the moment
+     * something happens, and save that code as the selected button.
+     */
+    fun toggleScan() {
+        if (scanJob?.isActive == true) {
+            stopScan()
+            return
+        }
+        _calibration.update {
+            it.copy(scanning = true, message = "Scanning. Watch the TV and tap Stop as soon as it reacts, then Save.")
+        }
+        scanJob = viewModelScope.launch {
+            try {
+                while (isActive) {
+                    stepAndSend(1)
+                    delay(SCAN_INTERVAL_MS)
+                }
+            } finally {
+                _calibration.update { it.copy(scanning = false) }
+            }
+        }
+    }
+
+    fun stopScan() {
+        scanJob?.cancel()
+        scanJob = null
+    }
+
+    override fun onCleared() {
+        stopScan()
+        super.onCleared()
+    }
+
     fun saveOverride() {
         val state = _calibration.value
         when (val parsed = CodeParser.parse(state.protocol, state.address, state.commandHex)) {
             is ParseResult.Invalid -> setMessage(parsed.message)
             is ParseResult.Valid -> viewModelScope.launch(Dispatchers.IO) {
+                stopScan()
                 settings.setOverride(_profile.value.id, state.command, parsed.code)
                 loadCalibration(state.command)
                 setMessage("Saved for ${state.command.label}; the app and widget will now use it")
@@ -165,5 +208,9 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             hasOverride = override != null,
             message = null,
         )
+    }
+
+    private companion object {
+        const val SCAN_INTERVAL_MS = 1_500L
     }
 }

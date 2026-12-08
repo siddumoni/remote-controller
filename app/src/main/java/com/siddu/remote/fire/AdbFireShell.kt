@@ -1,0 +1,117 @@
+package com.siddu.remote.fire
+
+import android.content.Context
+import dadb.AdbKeyPair
+import dadb.Dadb
+import java.io.File
+import java.io.IOException
+import java.net.ConnectException
+import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+
+/**
+ * Fire TV shell over ADB-on-the-network (TCP 5555) using the dadb library. The RSA key pair is created
+ * once in the app's private storage; after the user taps "Always allow" on the TV the pairing is permanent.
+ * The connection is cached and rebuilt once if it has gone stale.
+ */
+class AdbFireShell(context: Context) : FireShell {
+
+    private val directory: File = context.applicationContext.filesDir
+    private val lock = Any()
+    private var dadb: Dadb? = null
+    private var connectedTo: FireEndpoint? = null
+
+    override fun run(endpoint: FireEndpoint, command: String): ShellOutcome = synchronized(lock) {
+        try {
+            attempt(endpoint, command)
+        } catch (e: UnreachableException) {
+            reset()
+            ShellOutcome.Error(FireResult.Unreachable(endpoint.toString(), e.message.orEmpty()))
+        } catch (e: IOException) {
+            // A cached connection can go stale (TV slept, Wi-Fi changed): reconnect once.
+            reset()
+            retry(endpoint, command)
+        } catch (e: Exception) {
+            reset()
+            ShellOutcome.Error(FireResult.Failed(describe(e)))
+        }
+    }
+
+    private fun retry(endpoint: FireEndpoint, command: String): ShellOutcome = try {
+        attempt(endpoint, command)
+    } catch (e: UnreachableException) {
+        reset()
+        ShellOutcome.Error(FireResult.Unreachable(endpoint.toString(), e.message.orEmpty()))
+    } catch (e: Exception) {
+        reset()
+        ShellOutcome.Error(FireResult.Failed(describe(e)))
+    }
+
+    private fun attempt(endpoint: FireEndpoint, command: String): ShellOutcome {
+        val connection = connection(endpoint)
+        val response = connection.shell(command)
+        return ShellOutcome.Ok(response.output + response.errorOutput, response.exitCode)
+    }
+
+    private fun connection(endpoint: FireEndpoint): Dadb {
+        val current = dadb
+        if (current != null && connectedTo == endpoint) return current
+        reset()
+        preflight(endpoint)
+        val created = Dadb.create(endpoint.host, endpoint.port, keyPair())
+        dadb = created
+        connectedTo = endpoint
+        return created
+    }
+
+    /** Fails fast (3 s) with a clear reason instead of hanging when the Fire TV can't be reached. */
+    private fun preflight(endpoint: FireEndpoint) {
+        try {
+            Socket().use { it.connect(InetSocketAddress(endpoint.host, endpoint.port), CONNECT_TIMEOUT_MS) }
+        } catch (e: SocketTimeoutException) {
+            throw UnreachableException("timed out")
+        } catch (e: ConnectException) {
+            throw UnreachableException("connection refused (is ADB debugging on?)")
+        } catch (e: NoRouteToHostException) {
+            throw UnreachableException("no route to host")
+        } catch (e: UnknownHostException) {
+            throw UnreachableException("unknown host")
+        } catch (e: IOException) {
+            throw UnreachableException(e.message ?: "network error")
+        } catch (e: SecurityException) {
+            throw UnreachableException("blocked by the system")
+        }
+    }
+
+    private fun keyPair(): AdbKeyPair {
+        val privateKey = File(directory, "adbkey")
+        val publicKey = File(directory, "adbkey.pub")
+        if (!privateKey.exists() || !publicKey.exists()) {
+            AdbKeyPair.generate(privateKey, publicKey)
+        }
+        return AdbKeyPair.read(privateKey, publicKey)
+    }
+
+    private fun reset() {
+        try {
+            dadb?.close()
+        } catch (_: Exception) {
+            // Already closed or broken: nothing to do.
+        }
+        dadb = null
+        connectedTo = null
+    }
+
+    private fun describe(e: Exception): String = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+
+    override fun close() = synchronized(lock) { reset() }
+
+    private class UnreachableException(message: String) : IOException(message)
+
+    private companion object {
+        const val CONNECT_TIMEOUT_MS = 3_000
+    }
+}

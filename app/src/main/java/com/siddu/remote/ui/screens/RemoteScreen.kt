@@ -3,7 +3,6 @@ package com.siddu.remote.ui.screens
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,45 +13,46 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.siddu.remote.R
 import com.siddu.remote.ir.profiles.IrProfile
 import com.siddu.remote.remote.RemoteCommand
 import com.siddu.remote.remote.SendEvent
 import com.siddu.remote.remote.userMessage
 import com.siddu.remote.ui.HardwareInfo
+import com.siddu.remote.ui.components.Dpad
+import com.siddu.remote.ui.components.DpadKey
 import com.siddu.remote.ui.components.KeyIcon
+import com.siddu.remote.ui.components.ModeSwitch
+import com.siddu.remote.ui.components.RemoteHeader
 import com.siddu.remote.ui.components.RemoteKey
+import com.siddu.remote.ui.components.RemoteMode
 import com.siddu.remote.ui.theme.Canvas
 import com.siddu.remote.ui.theme.Caution
-import com.siddu.remote.ui.theme.Indigo
 import com.siddu.remote.ui.theme.Ink
 import com.siddu.remote.ui.theme.Muted
 import com.siddu.remote.ui.theme.Positive
 import com.siddu.remote.ui.theme.PowerRed
-import com.siddu.remote.ui.theme.ShadowTint
 
 @Composable
 fun RemoteScreen(
     hardware: HardwareInfo,
     profile: IrProfile,
     event: SendEvent?,
+    mode: RemoteMode,
+    onModeChange: (RemoteMode) -> Unit,
     onKey: (RemoteCommand) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -65,8 +65,10 @@ fun RemoteScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Header(onOpenSettings)
-        Spacer(Modifier.height(12.dp))
+        RemoteHeader("Sharp TV", onOpenSettings)
+        Spacer(Modifier.height(8.dp))
+        ModeSwitch(mode, onModeChange)
+        Spacer(Modifier.height(14.dp))
         StatusPanel(hardware, profile, event)
         Spacer(Modifier.height(22.dp))
 
@@ -78,10 +80,10 @@ fun RemoteScreen(
             RemoteKey(
                 command = RemoteCommand.POWER,
                 onKey = onKey,
-                modifier = Modifier.size(88.dp),
+                modifier = Modifier.size(104.dp),
                 containerColor = PowerRed,
                 elevation = 10.dp,
-            ) { KeyIcon(R.drawable.ic_power, Color.White, 38.dp) }
+            ) { KeyIcon(R.drawable.ic_power, Color.White, 44.dp) }
             VolumePill(onKey)
         }
 
@@ -96,7 +98,17 @@ fun RemoteScreen(
         }
 
         Spacer(Modifier.height(22.dp))
-        DirectionalPad(onKey)
+        Dpad(onKey = { key ->
+            onKey(
+                when (key) {
+                    DpadKey.UP -> RemoteCommand.UP
+                    DpadKey.DOWN -> RemoteCommand.DOWN
+                    DpadKey.LEFT -> RemoteCommand.LEFT
+                    DpadKey.RIGHT -> RemoteCommand.RIGHT
+                    DpadKey.OK -> RemoteCommand.OK
+                },
+            )
+        })
 
         Spacer(Modifier.height(22.dp))
         Row(
@@ -107,22 +119,6 @@ fun RemoteScreen(
             PillKey(RemoteCommand.PLAY_PAUSE, R.drawable.ic_play_pause, "Play/Pause", onKey, Modifier.weight(1f))
         }
         Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun Header(onOpenSettings: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text("SIDDU REMOTE", style = MaterialTheme.typography.titleLarge, color = Ink)
-            Text("Sharp TV", style = MaterialTheme.typography.bodyMedium, color = Muted)
-        }
-        TextButton(onClick = onOpenSettings) {
-            Text("Setup", style = MaterialTheme.typography.labelLarge, color = Indigo)
-        }
     }
 }
 
@@ -165,7 +161,7 @@ private fun StatusPanel(hardware: HardwareInfo, profile: IrProfile, event: SendE
 }
 
 @Composable
-private fun StatusRow(label: String, value: String, valueColor: Color) {
+internal fun StatusRow(label: String, value: String, valueColor: Color) {
     Row(verticalAlignment = Alignment.Top) {
         Text(
             label,
@@ -183,38 +179,39 @@ private fun StatusRow(label: String, value: String, valueColor: Color) {
     }
 }
 
+/** Volume as a tall vertical pill: + on top, - below. */
 @Composable
 private fun VolumePill(onKey: (RemoteCommand) -> Unit) {
     Surface(
-        shape = RoundedCornerShape(44.dp),
+        shape = RoundedCornerShape(48.dp),
         color = Color.White,
         shadowElevation = 6.dp,
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             RemoteKey(
-                command = RemoteCommand.VOLUME_DOWN,
+                command = RemoteCommand.VOLUME_UP,
                 onKey = onKey,
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.size(72.dp),
                 containerColor = Color.Transparent,
                 elevation = 0.dp,
-            ) { KeyIcon(R.drawable.ic_minus, Ink, 26.dp) }
+            ) { KeyIcon(R.drawable.ic_plus, Ink, 28.dp) }
             Text(
                 "VOL",
                 style = MaterialTheme.typography.labelLarge,
                 color = Muted,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 6.dp),
+                modifier = Modifier.padding(vertical = 2.dp),
             )
             RemoteKey(
-                command = RemoteCommand.VOLUME_UP,
+                command = RemoteCommand.VOLUME_DOWN,
                 onKey = onKey,
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.size(72.dp),
                 containerColor = Color.Transparent,
                 elevation = 0.dp,
-            ) { KeyIcon(R.drawable.ic_plus, Ink, 26.dp) }
+            ) { KeyIcon(R.drawable.ic_minus, Ink, 28.dp) }
         }
     }
 }
@@ -240,58 +237,6 @@ private fun PillKey(
         ) {
             KeyIcon(icon, Ink, 20.dp)
             Text(label, style = MaterialTheme.typography.labelLarge, color = Ink, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun DirectionalPad(onKey: (RemoteCommand) -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(272.dp)
-            .shadow(12.dp, CircleShape, ambientColor = ShadowTint, spotColor = ShadowTint)
-            .background(
-                Brush.radialGradient(listOf(Color.White, Color(0xFFEEF0F7))),
-                CircleShape,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        RemoteKey(
-            command = RemoteCommand.UP,
-            onKey = onKey,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp).size(72.dp),
-            containerColor = Color.Transparent,
-            elevation = 0.dp,
-        ) { KeyIcon(R.drawable.ic_chevron_up, Ink, 34.dp) }
-        RemoteKey(
-            command = RemoteCommand.DOWN,
-            onKey = onKey,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).size(72.dp),
-            containerColor = Color.Transparent,
-            elevation = 0.dp,
-        ) { KeyIcon(R.drawable.ic_chevron_down, Ink, 34.dp) }
-        RemoteKey(
-            command = RemoteCommand.LEFT,
-            onKey = onKey,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp).size(72.dp),
-            containerColor = Color.Transparent,
-            elevation = 0.dp,
-        ) { KeyIcon(R.drawable.ic_chevron_left, Ink, 34.dp) }
-        RemoteKey(
-            command = RemoteCommand.RIGHT,
-            onKey = onKey,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).size(72.dp),
-            containerColor = Color.Transparent,
-            elevation = 0.dp,
-        ) { KeyIcon(R.drawable.ic_chevron_right, Ink, 34.dp) }
-        RemoteKey(
-            command = RemoteCommand.OK,
-            onKey = onKey,
-            modifier = Modifier.size(96.dp),
-            containerColor = Indigo,
-            elevation = 8.dp,
-        ) {
-            Text("OK", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

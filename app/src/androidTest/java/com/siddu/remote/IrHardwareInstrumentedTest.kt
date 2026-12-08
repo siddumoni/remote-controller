@@ -8,6 +8,7 @@ import com.siddu.remote.ir.ConsumerIrTransmitter
 import com.siddu.remote.ir.FrequencyRange
 import com.siddu.remote.ir.MockIrTransmitter
 import com.siddu.remote.ir.TransmitResult
+import com.siddu.remote.ir.profiles.SharpProfiles
 import com.siddu.remote.ir.protocol.NecEncoder
 import com.siddu.remote.remote.RemoteCommand
 import com.siddu.remote.remote.SendResult
@@ -55,7 +56,7 @@ class IrHardwareInstrumentedTest {
         val result = graph(mock).controller.sendBlocking(RemoteCommand.POWER)
 
         assertTrue(result is SendResult.Sent)
-        assertEquals(listOf(NecEncoder.encode(0x007F, 0x0A, extended = true)), mock.sent)
+        assertEquals(listOf(SharpProfiles.DEFAULT.codes.getValue(RemoteCommand.POWER).encode()), mock.sent)
     }
 
     @Test

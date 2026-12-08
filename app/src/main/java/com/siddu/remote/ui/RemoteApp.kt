@@ -10,34 +10,69 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.siddu.remote.ui.components.RemoteMode
+import com.siddu.remote.ui.screens.FireAppPickerScreen
+import com.siddu.remote.ui.screens.FireCustomizeScreen
+import com.siddu.remote.ui.screens.FireScreen
+import com.siddu.remote.ui.screens.FireSetupScreen
 import com.siddu.remote.ui.screens.IrTestScreen
 import com.siddu.remote.ui.screens.RemoteScreen
 import com.siddu.remote.ui.screens.SettingsScreen
 
-enum class Screen { Remote, Settings, IrTest }
+enum class Screen { Remote, Settings, IrTest, FireSetup, FireCustomize, FireApps }
 
 @Composable
-fun RemoteApp(viewModel: RemoteViewModel = viewModel()) {
+fun RemoteApp(
+    viewModel: RemoteViewModel = viewModel(),
+    fireViewModel: FireViewModel = viewModel(),
+) {
     var screen by rememberSaveable { mutableStateOf(Screen.Remote) }
+    var mode by rememberSaveable { mutableStateOf(RemoteMode.TV) }
 
     val hardware by viewModel.hardware.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val event by viewModel.lastEvent.collectAsStateWithLifecycle()
     val calibration by viewModel.calibration.collectAsStateWithLifecycle()
 
+    val fireLayout by fireViewModel.layout.collectAsStateWithLifecycle()
+    val fireEndpoint by fireViewModel.endpoint.collectAsStateWithLifecycle()
+    val fireEvent by fireViewModel.lastEvent.collectAsStateWithLifecycle()
+    val fireMessage by fireViewModel.message.collectAsStateWithLifecycle()
+    val fireApps by fireViewModel.apps.collectAsStateWithLifecycle()
+
     BackHandler(enabled = screen != Screen.Remote) {
-        screen = if (screen == Screen.IrTest) Screen.Settings else Screen.Remote
+        screen = when (screen) {
+            Screen.IrTest -> Screen.Settings
+            Screen.FireCustomize -> Screen.FireSetup
+            Screen.FireApps -> Screen.FireCustomize
+            else -> Screen.Remote
+        }
     }
 
     Crossfade(targetState = screen, animationSpec = tween(180), label = "screen") { current ->
         when (current) {
-            Screen.Remote -> RemoteScreen(
-                hardware = hardware,
-                profile = profile,
-                event = event,
-                onKey = viewModel::press,
-                onOpenSettings = { screen = Screen.Settings },
-            )
+            Screen.Remote -> when (mode) {
+                RemoteMode.TV -> RemoteScreen(
+                    hardware = hardware,
+                    profile = profile,
+                    event = event,
+                    mode = mode,
+                    onModeChange = { mode = it },
+                    onKey = viewModel::press,
+                    onOpenSettings = { screen = Screen.Settings },
+                )
+
+                RemoteMode.FIRE -> FireScreen(
+                    layout = fireLayout,
+                    endpoint = fireEndpoint,
+                    event = fireEvent,
+                    mode = mode,
+                    onModeChange = { mode = it },
+                    onPress = fireViewModel::press,
+                    onLaunch = fireViewModel::launch,
+                    onOpenSetup = { screen = Screen.FireSetup },
+                )
+            }
 
             Screen.Settings -> SettingsScreen(
                 hardware = hardware,
@@ -45,6 +80,7 @@ fun RemoteApp(viewModel: RemoteViewModel = viewModel()) {
                 selected = profile,
                 onSelectProfile = viewModel::selectProfile,
                 onOpenCalibration = { screen = Screen.IrTest },
+                onOpenFireSetup = { screen = Screen.FireSetup },
                 onBack = { screen = Screen.Remote },
             )
 
@@ -59,8 +95,39 @@ fun RemoteApp(viewModel: RemoteViewModel = viewModel()) {
                 onSendCurrent = viewModel::sendCurrentMapping,
                 onSendEditor = viewModel::sendEditorCode,
                 onStep = viewModel::stepAndSend,
+                onToggleScan = viewModel::toggleScan,
+                onStopScan = viewModel::stopScan,
                 onSave = viewModel::saveOverride,
                 onClear = viewModel::clearOverride,
+            )
+
+            Screen.FireSetup -> FireSetupScreen(
+                savedEndpoint = fireEndpoint,
+                message = fireMessage,
+                onSaveAndTest = fireViewModel::saveAndTest,
+                onCustomize = { screen = Screen.FireCustomize },
+                onBack = { screen = Screen.Remote },
+            )
+
+            Screen.FireCustomize -> FireCustomizeScreen(
+                layout = fireLayout,
+                onToggle = fireViewModel::toggle,
+                onMove = fireViewModel::move,
+                onRemove = fireViewModel::removeApp,
+                onAddApp = { screen = Screen.FireApps },
+                onReset = fireViewModel::resetLayout,
+                onBack = { screen = Screen.FireSetup },
+            )
+
+            Screen.FireApps -> FireAppPickerScreen(
+                state = fireApps,
+                labelFor = fireViewModel::labelFor,
+                onLoad = fireViewModel::loadApps,
+                onPick = { packageName, label ->
+                    fireViewModel.addApp(packageName, label)
+                    screen = Screen.FireCustomize
+                },
+                onBack = { screen = Screen.FireCustomize },
             )
         }
     }

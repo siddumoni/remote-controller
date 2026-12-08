@@ -20,11 +20,14 @@ import java.util.concurrent.RejectedExecutionException
 class RemoteControllerTest {
 
     private val direct = Executor { it.run() }
+
+    /** Most tests exercise the Aquos NEC codes, so they select that profile explicitly. */
+    private fun aquos() = InMemorySettingsRepository().apply { setSelectedProfileId(SharpProfiles.AQUOS_NEC_EXT.id) }
     private var now = 1_000L
 
     private fun controller(
         transmitter: IrTransmitter,
-        settings: InMemorySettingsRepository = InMemorySettingsRepository(),
+        settings: InMemorySettingsRepository = aquos(),
         executor: Executor = direct,
     ) = RemoteController(
         transmitter = transmitter,
@@ -182,7 +185,7 @@ class RemoteControllerTest {
 
     @Test
     fun `a saved override makes an unmapped button work and beats the profile code`() {
-        val settings = InMemorySettingsRepository()
+        val settings = aquos()
         val profileId = SharpProfiles.AQUOS_NEC_EXT.id
         settings.setOverride(profileId, RemoteCommand.SETTINGS, NecCode(0x007F, 0x11, true))
         settings.setOverride(profileId, RemoteCommand.POWER, NecCode(0x007F, 0x99, true))
@@ -200,7 +203,7 @@ class RemoteControllerTest {
 
     @Test
     fun `overrides belong to their own profile`() {
-        val settings = InMemorySettingsRepository()
+        val settings = aquos()
         settings.setOverride(SharpProfiles.ROKU_NEC.id, RemoteCommand.POWER, NecCode(0x04, 0x77, false))
         val tx = MockIrTransmitter()
 

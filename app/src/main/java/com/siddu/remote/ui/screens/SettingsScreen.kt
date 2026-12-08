@@ -51,6 +51,7 @@ fun SettingsScreen(
     selected: IrProfile,
     onSelectProfile: (IrProfile) -> Unit,
     onOpenCalibration: () -> Unit,
+    onOpenFireSetup: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
@@ -109,10 +110,21 @@ fun SettingsScreen(
             }
         }
 
-        SectionCard("Home-screen widget") {
+        SectionCard("Fire TV remote") {
+            Text(
+                "Control your Fire TV Stick over Wi-Fi: choose your buttons, add app hotkeys, and use a separate Fire TV widget.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+            )
+            Button(onClick = onOpenFireSetup, modifier = Modifier.fillMaxWidth()) {
+                Text("Open Fire TV setup")
+            }
+        }
+
+        SectionCard("Home-screen widgets") {
             Text(
                 "1. Touch and hold an empty spot on your home screen.\n" +
-                    "2. Choose Widgets and find Siddu Remote.\n" +
+                    "2. Choose Widgets and find Siddu TV Remote (IR) or Siddu Fire TV Remote (Wi-Fi).\n" +
                     "3. Drag it to the home screen and resize it if you like.\n" +
                     "4. Tap any button: it transmits directly without opening the app.\n\n" +
                     "If a button shows a message instead of transmitting, that button has no code in the current profile yet; assign one on the IR test screen.",
@@ -124,8 +136,8 @@ fun SettingsScreen(
         SectionCard("About") {
             InfoLine("Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             Text(
-                "Siddu Remote is fully offline: no internet permission, no ads, no analytics, no account. " +
-                    "It only uses your phone's infrared blaster.",
+                "Siddu Remote has no ads, no analytics and no account, and talks to no server on the internet. " +
+                    "It uses your phone's infrared blaster for the Sharp TV and your home Wi-Fi for the Fire TV.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Ink,
             )
