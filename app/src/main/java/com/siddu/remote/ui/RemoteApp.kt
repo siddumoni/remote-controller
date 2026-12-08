@@ -62,7 +62,7 @@ fun RemoteApp(
                     onOpenSettings = { screen = Screen.Settings },
                 )
 
-                RemoteMode.FIRE -> FireScreen(
+                RemoteMode.FIRE -> com.siddu.remote.ui.theme.FireTheme { FireScreen(
                     layout = fireLayout,
                     endpoint = fireEndpoint,
                     event = fireEvent,
@@ -71,7 +71,7 @@ fun RemoteApp(
                     onPress = fireViewModel::press,
                     onLaunch = fireViewModel::launch,
                     onOpenSetup = { screen = Screen.FireSetup },
-                )
+                ) }
             }
 
             Screen.Settings -> SettingsScreen(
@@ -101,15 +101,15 @@ fun RemoteApp(
                 onClear = viewModel::clearOverride,
             )
 
-            Screen.FireSetup -> FireSetupScreen(
+            Screen.FireSetup -> com.siddu.remote.ui.theme.FireTheme { FireSetupScreen(
                 savedEndpoint = fireEndpoint,
                 message = fireMessage,
                 onSaveAndTest = fireViewModel::saveAndTest,
                 onCustomize = { screen = Screen.FireCustomize },
                 onBack = { screen = Screen.Remote },
-            )
+            ) }
 
-            Screen.FireCustomize -> FireCustomizeScreen(
+            Screen.FireCustomize -> com.siddu.remote.ui.theme.FireTheme { FireCustomizeScreen(
                 layout = fireLayout,
                 onToggle = fireViewModel::toggle,
                 onMove = fireViewModel::move,
@@ -117,9 +117,9 @@ fun RemoteApp(
                 onAddApp = { screen = Screen.FireApps },
                 onReset = fireViewModel::resetLayout,
                 onBack = { screen = Screen.FireSetup },
-            )
+            ) }
 
-            Screen.FireApps -> FireAppPickerScreen(
+            Screen.FireApps -> com.siddu.remote.ui.theme.FireTheme { FireAppPickerScreen(
                 state = fireApps,
                 labelFor = fireViewModel::labelFor,
                 onLoad = fireViewModel::loadApps,
@@ -128,7 +128,7 @@ fun RemoteApp(
                     screen = Screen.FireCustomize
                 },
                 onBack = { screen = Screen.FireCustomize },
-            )
+            ) }
         }
     }
 }

@@ -44,8 +44,25 @@ class FireControllerTest {
     fun `every key sends its own key code`() {
         val shell = MockFireShell()
         val c = controller(shell)
-        FireButton.entries.forEach { c.pressNow(it) }
-        assertEquals(FireButton.entries.map { "input keyevent ${it.keyCode}" }, shell.commands)
+        val keys = FireButton.entries.filter { it != FireButton.SETTINGS }
+        keys.forEach { c.pressNow(it) }
+        assertEquals(keys.map { "input keyevent ${it.keyCode}" }, shell.commands)
+    }
+
+    @Test
+    fun `settings opens the settings screen`() {
+        val shell = MockFireShell { ShellOutcome.Ok("Starting: Intent { act=android.settings.SETTINGS }", 0) }
+        assertEquals(FireResult.Done("Sent Settings"), controller(shell).pressNow(FireButton.SETTINGS))
+        assertEquals(listOf("am start -a android.settings.SETTINGS"), shell.commands)
+    }
+
+    @Test
+    fun `settings falls back to the settings key when the intent is refused`() {
+        val shell = MockFireShell { cmd ->
+            if (cmd.startsWith("am start")) ShellOutcome.Ok("Error: Activity not started", 0) else ShellOutcome.Ok("", 0)
+        }
+        assertEquals(FireResult.Done("Sent Settings"), controller(shell).pressNow(FireButton.SETTINGS))
+        assertEquals("input keyevent 176", shell.commands.last())
     }
 
     @Test

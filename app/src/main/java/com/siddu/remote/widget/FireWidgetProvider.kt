@@ -159,11 +159,16 @@ class FireWidgetProvider : AppWidgetProvider() {
 
         private fun cellViews(context: Context, cell: FireCell?): RemoteViews {
             if (cell == null) return RemoteViews(context.packageName, R.layout.widget_fire_blank)
-            val accent = (cell.action as? FireCellAction.Key)?.button == FireButton.OK
-            val views = RemoteViews(
-                context.packageName,
-                if (accent) R.layout.widget_fire_cell_accent else R.layout.widget_fire_cell,
-            )
+            val layoutRes = when {
+                (cell.action as? FireCellAction.Key)?.button == FireButton.OK -> R.layout.widget_fire_cell_accent
+                cell.action is FireCellAction.App -> when (FireApps.brandOf(cell.action.packageName)) {
+                    FireApps.Brand.YOUTUBE -> R.layout.widget_fire_cell_youtube
+                    FireApps.Brand.HOTSTAR -> R.layout.widget_fire_cell_hotstar
+                    FireApps.Brand.OTHER -> R.layout.widget_fire_cell_app
+                }
+                else -> R.layout.widget_fire_cell
+            }
+            val views = RemoteViews(context.packageName, layoutRes)
             views.setTextViewText(R.id.fc_label, cell.label)
             views.setContentDescription(R.id.fc_label, cell.description)
             views.setOnClickPendingIntent(R.id.fc_label, pendingIntentFor(context, cell.action))

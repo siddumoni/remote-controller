@@ -15,6 +15,7 @@ enum class FireButton(
     HOME("Home", "Home", 3),
     BACK("Back", "Back", 4),
     MENU("Menu", "Menu", 82),
+    SETTINGS("Settings", "Settings", 176),
     PLAY_PAUSE("Play/Pause", "Play", 85),
     REWIND("Rewind", "<<", 89, repeatable = true),
     FAST_FORWARD("Fast forward", ">>", 90, repeatable = true),

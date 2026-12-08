@@ -61,6 +61,14 @@ class FireGridTest {
     }
 
     @Test
+    fun `the swipe pad is a block in the app but absent from widgets`() {
+        val swipe = FireEntry(FireEntryKind.SWIPE, FireLayout.SWIPE_KEY)
+        val layout = layoutOf(button(FireButton.HOME), swipe, button(FireButton.BACK))
+        assertEquals(listOf(true, true, true), FireGrid.blocks(layout).mapIndexed { i, b -> if (i == 1) b == FireBlock.Swipe else b is FireBlock.Row })
+        assertEquals(2, FireGrid.widgetRows(layout).size)
+    }
+
+    @Test
     fun `an empty or fully disabled layout produces no blocks`() {
         assertTrue(FireGrid.blocks(layoutOf()).isEmpty())
         assertTrue(FireGrid.blocks(layoutOf(button(FireButton.HOME, enabled = false))).isEmpty())
@@ -88,7 +96,7 @@ class FireGridTest {
     fun `the default layout renders every enabled entry exactly once`() {
         val rows = FireGrid.widgetRows(FireLayout.DEFAULT)
         val cells = rows.flatten().filterNotNull()
-        val nonPad = FireLayout.DEFAULT.visible.count { it.kind != FireEntryKind.PAD }
+        val nonPad = FireLayout.DEFAULT.visible.count { it.kind != FireEntryKind.PAD && it.kind != FireEntryKind.SWIPE }
         assertEquals(nonPad + 5, cells.size)
         rows.forEach { assertEquals(FireGrid.COLUMNS, it.size) }
     }

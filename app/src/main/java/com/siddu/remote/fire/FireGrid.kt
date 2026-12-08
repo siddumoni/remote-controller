@@ -24,6 +24,9 @@ sealed interface FireBlock {
     /** The five-key navigation pad. */
     data object Pad : FireBlock
 
+    /** The touch swipe pad (app only; widgets cannot swipe). */
+    data object Swipe : FireBlock
+
     /** A row of [FireGrid.COLUMNS] cells; null cells are blank spacers. */
     data class Row(val cells: List<FireCell?>) : FireBlock
 }
@@ -51,6 +54,11 @@ object FireGrid {
                     out += FireBlock.Pad
                 }
 
+                FireEntryKind.SWIPE -> {
+                    flush()
+                    out += FireBlock.Swipe
+                }
+
                 FireEntryKind.BUTTON -> FireButton.fromName(entry.key)?.let {
                     pending += FireCell(FireCellAction.Key(it))
                 }
@@ -76,6 +84,7 @@ object FireGrid {
     fun widgetRows(layout: FireLayout): List<List<FireCell?>> = blocks(layout).flatMap { block ->
         when (block) {
             FireBlock.Pad -> padRows()
+            FireBlock.Swipe -> emptyList()
             is FireBlock.Row -> listOf(block.cells)
         }
     }

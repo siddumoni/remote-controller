@@ -10,10 +10,17 @@ object FireApps {
      */
     val presets: List<Preset> = listOf(
         Preset("com.amazon.firetv.youtube", "YouTube"),
-        Preset("com.netflix.ninja", "Netflix"),
         Preset("com.amazon.avod", "Prime Video"),
         Preset("in.startv.hotstar", "Hotstar"),
     )
+
+    enum class Brand { YOUTUBE, HOTSTAR, OTHER }
+
+    fun brandOf(packageName: String): Brand = when {
+        packageName.contains("youtube", ignoreCase = true) -> Brand.YOUTUBE
+        packageName.contains("hotstar", ignoreCase = true) -> Brand.HOTSTAR
+        else -> Brand.OTHER
+    }
 
     private val PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
 

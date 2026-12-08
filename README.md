@@ -147,3 +147,11 @@ CI debug APKs are signed with a fresh key each run, so uninstall the previous bu
 
 ### Verification status
 Fire TV control and the new widgets are unit/instrumentation-tested with mocks only; neither IR nor ADB behavior has been verified on physical hardware beyond the owner's report above.
+
+### Fire TV update
+- Key presses now go through one persistent ADB shell and return immediately (the Fire Stick's `input` command is slow to start, so commands overlap instead of queueing).
+- Fire screens, widget and buttons use Fire orange; the Sharp remote keeps its indigo theme.
+- Optional **Swipe pad** (Customize → Swipe pad): swipe to move, tap for OK. Off by default; the D-pad stays on. Widgets show only the D-pad.
+- **Settings** replaces Menu by default (opens Fire TV settings; Menu is still available in Customize). Volume, Mute, Rewind and Fast-forward are off by default; the Netflix hotkey was removed.
+- YouTube and Hotstar hotkeys use red and navy fills with plain text labels (no logos).
+- The saved layout was reset once so the new defaults apply.

@@ -31,7 +31,7 @@ class SharedPrefsFireSettings(context: Context) : FireSettings {
     companion object {
         const val PREFS_NAME = "siddu_remote_fire"
         private const val KEY_ENDPOINT = "endpoint"
-        private const val KEY_LAYOUT = "layout"
+        private const val KEY_LAYOUT = "layout_v2"
     }
 }
 

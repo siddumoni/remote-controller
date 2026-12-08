@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.siddu.remote.fire.FireApps
 import com.siddu.remote.fire.FireBlock
 import com.siddu.remote.fire.FireButton
 import com.siddu.remote.fire.FireCell
@@ -37,12 +38,14 @@ import com.siddu.remote.ui.components.Dpad
 import com.siddu.remote.ui.components.DpadKey
 import com.siddu.remote.ui.components.KeySurface
 import com.siddu.remote.ui.components.ModeSwitch
+import com.siddu.remote.ui.components.SwipePad
 import com.siddu.remote.ui.components.RemoteHeader
 import com.siddu.remote.ui.components.RemoteMode
 import com.siddu.remote.ui.theme.Canvas
 import com.siddu.remote.ui.theme.Caution
-import com.siddu.remote.ui.theme.Indigo
-import com.siddu.remote.ui.theme.IndigoSoft
+import com.siddu.remote.ui.theme.AppNavy
+import com.siddu.remote.ui.theme.AppRed
+import com.siddu.remote.ui.theme.FireOrangeSoft
 import com.siddu.remote.ui.theme.Ink
 import com.siddu.remote.ui.theme.Muted
 import com.siddu.remote.ui.theme.Positive
@@ -61,7 +64,7 @@ fun FireScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color.White, Canvas)))
+            .background(Brush.verticalGradient(listOf(Color.White, com.siddu.remote.ui.theme.FireCanvas)))
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -87,17 +90,12 @@ fun FireScreen(
         for (block in blocks) {
             when (block) {
                 FireBlock.Pad -> {
-                    Dpad(onKey = { key ->
-                        onPress(
-                            when (key) {
-                                DpadKey.UP -> FireButton.UP
-                                DpadKey.DOWN -> FireButton.DOWN
-                                DpadKey.LEFT -> FireButton.LEFT
-                                DpadKey.RIGHT -> FireButton.RIGHT
-                                DpadKey.OK -> FireButton.OK
-                            },
-                        )
-                    })
+                    Dpad(onKey = { onPress(it.toFireButton()) })
+                    Spacer(Modifier.height(18.dp))
+                }
+
+                FireBlock.Swipe -> {
+                    SwipePad(onKey = { onPress(it.toFireButton()) })
                     Spacer(Modifier.height(18.dp))
                 }
 
@@ -130,7 +128,17 @@ private fun FireKeyCell(
     modifier: Modifier,
 ) {
     val action = cell.action
-    val isApp = action is FireCellAction.App
+    val brand = (action as? FireCellAction.App)?.let { FireApps.brandOf(it.packageName) }
+    val container = when (brand) {
+        FireApps.Brand.YOUTUBE -> AppRed
+        FireApps.Brand.HOTSTAR -> AppNavy
+        FireApps.Brand.OTHER -> FireOrangeSoft
+        null -> Color.White
+    }
+    val content = when (brand) {
+        FireApps.Brand.YOUTUBE, FireApps.Brand.HOTSTAR -> Color.White
+        else -> Ink
+    }
     KeySurface(
         label = cell.description,
         repeat = (action as? FireCellAction.Key)?.button?.repeatable == true,
@@ -142,16 +150,24 @@ private fun FireKeyCell(
         },
         modifier = modifier.height(58.dp),
         shape = RoundedCornerShape(29.dp),
-        containerColor = if (isApp) IndigoSoft else Color.White,
+        containerColor = container,
         elevation = 4.dp,
     ) {
         Text(
             cell.label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (isApp) Indigo else Ink,
+            color = content,
             maxLines = 1,
         )
     }
+}
+
+private fun DpadKey.toFireButton(): FireButton = when (this) {
+    DpadKey.UP -> FireButton.UP
+    DpadKey.DOWN -> FireButton.DOWN
+    DpadKey.LEFT -> FireButton.LEFT
+    DpadKey.RIGHT -> FireButton.RIGHT
+    DpadKey.OK -> FireButton.OK
 }
 
 @Composable

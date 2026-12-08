@@ -111,8 +111,9 @@ class FireController(
         }
     }
 
-    private fun sendKey(endpoint: FireEndpoint, button: FireButton): FireResult =
-        when (val outcome = shell.run(endpoint, "input keyevent ${button.keyCode}")) {
+    private fun sendKey(endpoint: FireEndpoint, button: FireButton): FireResult {
+        if (button == FireButton.SETTINGS) return openSettings(endpoint)
+        return when (val outcome = shell.send(endpoint, "input keyevent ${button.keyCode}")) {
             is ShellOutcome.Error -> outcome.result
             is ShellOutcome.Ok ->
                 if (outcome.exitCode == 0) {
@@ -121,6 +122,20 @@ class FireController(
                     FireResult.Failed("Fire TV rejected ${button.label}: ${outcome.output.trim()}")
                 }
         }
+    }
+
+    /** Opens the Fire TV settings; falls back to the settings key if the intent is refused. */
+    private fun openSettings(endpoint: FireEndpoint): FireResult {
+        when (val outcome = shell.run(endpoint, "am start -a android.settings.SETTINGS")) {
+            is ShellOutcome.Error -> return outcome.result
+            is ShellOutcome.Ok ->
+                if (outcome.exitCode == 0 && !outcome.output.contains("Error")) return FireResult.Done("Sent Settings")
+        }
+        return when (val outcome = shell.send(endpoint, "input keyevent ${FireButton.SETTINGS.keyCode}")) {
+            is ShellOutcome.Error -> outcome.result
+            is ShellOutcome.Ok -> FireResult.Done("Sent Settings")
+        }
+    }
 
     private fun launchApp(endpoint: FireEndpoint, packageName: String, label: String): FireResult {
         if (!FireApps.isValidPackage(packageName)) return FireResult.Failed("Invalid app package: $packageName")

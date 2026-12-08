@@ -22,9 +22,39 @@ class FireLayoutTest {
     }
 
     @Test
-    fun `wake is off by default and everything else is on`() {
-        val off = default.entries.filter { !it.enabled }.map { it.id }
-        assertEquals(listOf("BUTTON:WAKE"), off)
+    fun `volume, mute, rewind, fast forward, wake, menu and the swipe pad are off by default`() {
+        val off = default.entries.filter { !it.enabled }.map { it.id }.toSet()
+        assertEquals(
+            setOf(
+                "SWIPE:swipe", "BUTTON:VOLUME_UP", "BUTTON:VOLUME_DOWN", "BUTTON:MUTE",
+                "BUTTON:REWIND", "BUTTON:FAST_FORWARD", "BUTTON:WAKE", "BUTTON:MENU",
+            ),
+            off,
+        )
+    }
+
+    @Test
+    fun `settings replaces menu, and there is no netflix hotkey`() {
+        val visible = default.visible.map { it.id }
+        assertTrue("BUTTON:SETTINGS" in visible)
+        assertFalse("BUTTON:MENU" in visible)
+        assertFalse(default.entries.any { it.key.contains("netflix") })
+        assertTrue("APP:com.amazon.firetv.youtube" in visible && "APP:in.startv.hotstar" in visible)
+    }
+
+    @Test
+    fun `swipe pad can be turned on and survives a round trip`() {
+        val on = default.toggled("SWIPE:swipe")
+        assertTrue(on.visible.any { it.kind == FireEntryKind.SWIPE })
+        assertEquals(on, FireLayout.deserialize(on.serialize()))
+        assertEquals("Swipe pad", on.entries.first { it.kind == FireEntryKind.SWIPE }.title)
+    }
+
+    @Test
+    fun `brands are recognised from the package name`() {
+        assertEquals(FireApps.Brand.YOUTUBE, FireApps.brandOf("com.amazon.firetv.youtube"))
+        assertEquals(FireApps.Brand.HOTSTAR, FireApps.brandOf("in.startv.hotstar"))
+        assertEquals(FireApps.Brand.OTHER, FireApps.brandOf("com.amazon.avod"))
     }
 
     @Test
@@ -112,9 +142,9 @@ class FireLayoutTest {
 
     @Test
     fun `only apps can be removed`() {
-        val removed = default.without("APP:com.netflix.ninja")
+        val removed = default.without("APP:com.amazon.avod")
         assertEquals(default.entries.size - 1, removed.entries.size)
-        assertFalse(removed.entries.any { it.key == "com.netflix.ninja" })
+        assertFalse(removed.entries.any { it.key == "com.amazon.avod" })
         assertEquals(default, default.without("BUTTON:HOME"))
         assertEquals(default, default.without("PAD:pad"))
     }

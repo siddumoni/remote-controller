@@ -12,3 +12,13 @@ val PowerRed = Color(0xFFE5484D)
 val Positive = Color(0xFF1F8A5B)
 val Caution = Color(0xFFB45309)
 val ShadowTint = Color(0x40202850)
+
+// Fire TV remote palette (Amazon Fire orange); the Sharp TV remote keeps Indigo.
+val FireOrange = Color(0xFFFF9900)
+val FireOrangeSoft = Color(0xFFFFF1DC)
+val FireCanvas = Color(0xFFFFF8EE)
+val AppRed = Color(0xFFE62117)
+val AppNavy = Color(0xFF0F1B3D)
+
+val LocalAccent = androidx.compose.runtime.compositionLocalOf { Indigo }
+val LocalAccentSoft = androidx.compose.runtime.compositionLocalOf { IndigoSoft }

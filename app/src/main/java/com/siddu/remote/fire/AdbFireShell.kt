@@ -2,6 +2,7 @@ package com.siddu.remote.fire
 
 import android.content.Context
 import dadb.AdbKeyPair
+import dadb.AdbShellStream
 import dadb.Dadb
 import java.io.File
 import java.io.IOException
@@ -23,6 +24,56 @@ class AdbFireShell(context: Context) : FireShell {
     private val lock = Any()
     private var dadb: Dadb? = null
     private var connectedTo: FireEndpoint? = null
+    private var stream: AdbShellStream? = null
+
+    /**
+     * Fast path for key presses: one long-lived shell stays open and each key is written to it without
+     * waiting for the result. `input` is slow to start on a Fire Stick (~0.3-1 s), so commands run in the
+     * background there and overlap instead of queueing behind each other.
+     */
+    override fun send(endpoint: FireEndpoint, command: String): ShellOutcome = synchronized(lock) {
+        try {
+            write(endpoint, command)
+        } catch (e: UnreachableException) {
+            reset()
+            ShellOutcome.Error(FireResult.Unreachable(endpoint.toString(), e.message.orEmpty()))
+        } catch (e: IOException) {
+            reset()
+            try {
+                write(endpoint, command)
+            } catch (e2: UnreachableException) {
+                reset()
+                ShellOutcome.Error(FireResult.Unreachable(endpoint.toString(), e2.message.orEmpty()))
+            } catch (e2: Exception) {
+                reset()
+                ShellOutcome.Error(FireResult.Failed(describe(e2)))
+            }
+        } catch (e: Exception) {
+            reset()
+            ShellOutcome.Error(FireResult.Failed(describe(e)))
+        }
+    }
+
+    private fun write(endpoint: FireEndpoint, command: String): ShellOutcome {
+        val shell = stream ?: openStream(connection(endpoint))
+        shell.write("$command >/dev/null 2>&1 &\n")
+        return ShellOutcome.Ok("", 0)
+    }
+
+    private fun openStream(connection: Dadb): AdbShellStream {
+        val opened = connection.openShell()
+        stream = opened
+        // The TV's output must be drained or the stream eventually stalls.
+        Thread({
+            try {
+                while (true) opened.read()
+            } catch (_: Exception) {
+                // Closed or broken.
+            }
+            synchronized(lock) { if (stream === opened) stream = null }
+        }, "fire-adb-drain").apply { isDaemon = true }.start()
+        return opened
+    }
 
     override fun run(endpoint: FireEndpoint, command: String): ShellOutcome = synchronized(lock) {
         try {
@@ -96,6 +147,12 @@ class AdbFireShell(context: Context) : FireShell {
     }
 
     private fun reset() {
+        try {
+            stream?.close()
+        } catch (_: Exception) {
+            // Already closed.
+        }
+        stream = null
         try {
             dadb?.close()
         } catch (_: Exception) {

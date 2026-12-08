@@ -43,3 +43,25 @@ fun SidduRemoteTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/** Orange theme for the Fire TV screens only. */
+@Composable
+fun FireTheme(content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalAccent provides FireOrange,
+        LocalAccentSoft provides FireOrangeSoft,
+    ) {
+        MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme.copy(
+                primary = FireOrange,
+                onPrimary = Ink,
+                primaryContainer = FireOrangeSoft,
+                secondary = FireOrange,
+                onSecondary = Ink,
+                background = FireCanvas,
+            ),
+            typography = MaterialTheme.typography,
+            content = content,
+        )
+    }
+}

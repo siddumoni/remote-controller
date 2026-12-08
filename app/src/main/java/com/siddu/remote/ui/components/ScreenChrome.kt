@@ -42,7 +42,7 @@ fun RemoteHeader(subtitle: String, onOpenSetup: () -> Unit, modifier: Modifier =
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Muted)
         }
         TextButton(onClick = onOpenSetup) {
-            Text("Setup", style = MaterialTheme.typography.labelLarge, color = Indigo)
+            Text("Setup", style = MaterialTheme.typography.labelLarge, color = com.siddu.remote.ui.theme.LocalAccent.current)
         }
     }
 }
@@ -67,7 +67,7 @@ fun ModeSwitch(mode: RemoteMode, onModeChange: (RemoteMode) -> Unit, modifier: M
 
 @Composable
 private fun Segment(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val background by animateColorAsState(if (selected) Indigo else Color.Transparent, label = "segment")
+    val background by animateColorAsState(if (selected) com.siddu.remote.ui.theme.LocalAccent.current else Color.Transparent, label = "segment")
     Box(
         modifier = modifier
             .fillMaxHeight()
