@@ -129,3 +129,21 @@ Open the repository's **Actions** tab, pick a run of **Android CI**, and downloa
 - Some phones restrict IR use by vendor; whether the OnePlus Nord 6 behaves normally is untested.
 - The widget cannot show state; it is a static button grid.
 - Hold-to-repeat exists in the app only. The widget sends one command per tap.
+
+## Fire TV remote, two widgets, scanner (update)
+
+- **Fire TV remote** (second mode in the app, switch at the top): a Fire TV Stick has no IR receiver, so it is controlled over your home Wi-Fi with ADB (port 5555). Enable *Developer options → ADB debugging* on the Fire TV, enter its IP under Settings → Fire TV remote, tap **Save and test**, and choose *Always allow* on the TV once.
+- **Customizable**: show/hide and reorder buttons, and add app hotkeys (YouTube, Netflix, Prime Video, Hotstar presets, or any installed app picked from the list). The Hotstar package name is a best guess; pick the real one from the installed-app list if the preset does not open it.
+- **Two home-screen widgets**: *Siddu TV Remote* (IR) and *Siddu Fire TV Remote* (follows your Fire TV layout). Both send without opening the app.
+- **Volume** is now a vertical +/- pill beside Power.
+- **IR scanner** (Settings → IR test): pick a command and use *Auto-scan* to step through codes 1 every 1.5 s; stop when the TV reacts, then *Save as* the button. Use it to find Menu/Settings/OK/Back on your TV.
+- Default profile is *Sharp legacy 15-bit* (Power, Volume, Source confirmed on the owner's TV; Menu/Settings/OK/Back not yet found).
+
+### Permissions and privacy
+`TRANSMIT_IR` (IR blaster), `INTERNET` and `ACCESS_LOCAL_NETWORK` (Android 17 prompt) are used only to talk to the Fire TV on your local network. No cloud, ads, analytics or accounts. CI fails if any other permission appears.
+
+### Installing updates
+CI debug APKs are signed with a fresh key each run, so uninstall the previous build before installing a new one.
+
+### Verification status
+Fire TV control and the new widgets are unit/instrumentation-tested with mocks only; neither IR nor ADB behavior has been verified on physical hardware beyond the owner's report above.

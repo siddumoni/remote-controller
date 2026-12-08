@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -45,9 +46,14 @@ fun IrTestScreen(
     onSendCurrent: () -> Unit,
     onSendEditor: () -> Unit,
     onStep: (Int) -> Unit,
+    onToggleScan: () -> Unit,
+    onStopScan: () -> Unit,
     onSave: () -> Unit,
     onClear: () -> Unit,
 ) {
+    // Never keep transmitting in the background after leaving this screen.
+    DisposableEffect(Unit) { onDispose { onStopScan() } }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -130,6 +136,9 @@ fun IrTestScreen(
                 OutlinedButton(onClick = { onStep(-1) }) { Text("Prev") }
                 Button(onClick = onSendEditor, modifier = Modifier.weight(1f)) { Text("Send this code") }
                 OutlinedButton(onClick = { onStep(1) }) { Text("Next") }
+            }
+            OutlinedButton(onClick = onToggleScan, modifier = Modifier.fillMaxWidth()) {
+                Text(if (state.scanning) "Stop scan" else "Auto-scan from this command (1 every 1.5 s)")
             }
             Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
                 Text("Save as ${state.command.label}")

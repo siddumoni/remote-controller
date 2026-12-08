@@ -45,22 +45,22 @@ private const val REPEAT_DELAY_MS = 400L
 private const val REPEAT_INTERVAL_MS = 130L
 
 /**
- * A remote button with a soft shadow, press animation, subtle haptic tick and, for volume and
- * direction keys, hold-to-repeat (first repeat after 400 ms, then every 130 ms).
+ * A remote button surface with a soft shadow, press animation, subtle haptic tick and optional
+ * hold-to-repeat (first repeat after 400 ms, then every 130 ms). Used by both the TV and Fire TV remotes.
  */
 @Composable
-fun RemoteKey(
-    command: RemoteCommand,
-    onKey: (RemoteCommand) -> Unit,
+fun KeySurface(
+    label: String,
+    repeat: Boolean,
+    onPress: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
     containerColor: Color = Color.White,
     elevation: Dp = 6.dp,
-    repeat: Boolean = command.repeatable,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val view = LocalView.current
-    val currentOnKey by rememberUpdatedState(onKey)
+    val currentOnPress by rememberUpdatedState(onPress)
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.93f else 1f,
@@ -84,25 +84,25 @@ fun RemoteKey(
             .background(containerColor)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                contentDescription = command.label
-                onClick(label = command.label) {
-                    currentOnKey(command)
+                contentDescription = label
+                onClick(label = label) {
+                    currentOnPress()
                     true
                 }
             }
-            .pointerInput(command, repeat) {
+            .pointerInput(repeat) {
                 detectTapGestures(
                     onPress = {
                         pressed = true
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        currentOnKey(command)
+                        currentOnPress()
                         try {
                             coroutineScope {
                                 val repeater = if (repeat) {
                                     launch {
                                         delay(REPEAT_DELAY_MS)
                                         while (isActive) {
-                                            currentOnKey(command)
+                                            currentOnPress()
                                             delay(REPEAT_INTERVAL_MS)
                                         }
                                     }
@@ -119,6 +119,31 @@ fun RemoteKey(
                 )
             },
         contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
+
+/** TV remote button: a [KeySurface] bound to a [RemoteCommand]. */
+@Composable
+fun RemoteKey(
+    command: RemoteCommand,
+    onKey: (RemoteCommand) -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    containerColor: Color = Color.White,
+    elevation: Dp = 6.dp,
+    repeat: Boolean = command.repeatable,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val currentOnKey by rememberUpdatedState(onKey)
+    KeySurface(
+        label = command.label,
+        repeat = repeat,
+        onPress = { currentOnKey(command) },
+        modifier = modifier,
+        shape = shape,
+        containerColor = containerColor,
+        elevation = elevation,
         content = content,
     )
 }

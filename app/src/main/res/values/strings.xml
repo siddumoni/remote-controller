@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Siddu Remote</string>
-    <string name="widget_name">Siddu Remote</string>
+    <string name="widget_name">Siddu TV Remote</string>
     <string name="widget_description">Control your Sharp TV from the home screen over infrared.</string>
+    <string name="widget_name_fire">Siddu Fire TV Remote</string>
+    <string name="widget_fire_description">Control your Fire TV Stick from the home screen over Wi-Fi.</string>
+    <string name="widget_fire_empty">No buttons enabled. Open Siddu Remote, then Fire TV setup, then Customize.</string>
 
     <string name="label_ok">OK</string>
 

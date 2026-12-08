@@ -56,7 +56,7 @@ object SharpProfiles {
         description = "Sharp 15-bit protocol, address 1. For older Sharp LCD TVs. " +
             "Has no navigation, Back, Settings or Play/Pause codes; calibrate those if your TV needs them.",
         evidence = "IRDB codes/Sharp/TV/LC-20SH1E (Sharp protocol, device 1: Power 22, Vol+ 20, " +
-            "Vol- 21, Menu 32, TV/Video 19). Not verified on the owner's TV.",
+            "Vol- 21, Menu 32, TV/Video 19). Power, Volume and Source confirmed working on the owner's TV; Menu did not respond, so use the IR test scanner.",
         codes = mapOf(
             POWER to SharpCode(1, 22),
             VOLUME_UP to SharpCode(1, 20),
@@ -96,7 +96,8 @@ object SharpProfiles {
         codes = emptyMap(),
     )
 
-    val all: List<IrProfile> = listOf(AQUOS_NEC_EXT, LEGACY_SHARP_15BIT, ROKU_NEC, CUSTOM)
+    val all: List<IrProfile> = listOf(LEGACY_SHARP_15BIT, AQUOS_NEC_EXT, ROKU_NEC, CUSTOM)
 
-    val DEFAULT: IrProfile = AQUOS_NEC_EXT
+    /** Confirmed on the owner's TV (Power, Volume, Source respond to the Sharp 15-bit codes at address 1). */
+    val DEFAULT: IrProfile = LEGACY_SHARP_15BIT
 }

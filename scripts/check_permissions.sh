@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails if the built APK requests anything other than the single permission Siddu Remote needs.
+# Fails if the built APK requests any permission outside the small allow-list below.
 # Dependencies can silently merge extra permissions into the manifest; this inspects the final APK.
 set -euo pipefail
 
@@ -12,10 +12,11 @@ PERMISSIONS="$("$AAPT2" dump permissions "$APK" | grep -E "^uses-permission" || 
 echo "Permissions requested by $(basename "$APK"):"
 echo "${PERMISSIONS:-  (none)}"
 
-# Every permission name found in the APK must be on the allow-list.
-# The second entry is AndroidX Core's own signature-level permission, scoped to this package, that
-# protects non-exported dynamic receivers. It grants no access to anything outside the app.
-ALLOWED='android.permission.TRANSMIT_IR|com\.siddu\.remote\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+# TRANSMIT_IR: the infrared blaster (Sharp TV).
+# INTERNET + ACCESS_LOCAL_NETWORK: ADB over the home Wi-Fi (Fire TV). No server on the internet is contacted.
+# The last entry is AndroidX Core's signature-level permission scoped to this package; it protects
+# non-exported dynamic receivers and grants no access to anything outside the app.
+ALLOWED='android.permission.TRANSMIT_IR|android.permission.INTERNET|android.permission.ACCESS_LOCAL_NETWORK|com\.siddu\.remote\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 UNEXPECTED="$(echo "$PERMISSIONS" | grep -oE "name='[^']+'" | sed "s/name='//; s/'//" | grep -vxE "$ALLOWED" || true)"
 
 if [ -n "$UNEXPECTED" ]; then
@@ -23,8 +24,4 @@ if [ -n "$UNEXPECTED" ]; then
   echo "$UNEXPECTED" >&2
   exit 1
 fi
-if echo "$PERMISSIONS" | grep -q "android.permission.INTERNET"; then
-  echo "ERROR: INTERNET permission present" >&2
-  exit 1
-fi
-echo "OK: only TRANSMIT_IR (plus AndroidX's package-private receiver permission) is requested; no INTERNET permission."
+echo "OK: only the allow-listed permissions are requested."

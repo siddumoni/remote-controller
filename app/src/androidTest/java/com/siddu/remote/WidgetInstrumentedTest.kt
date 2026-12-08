@@ -27,17 +27,19 @@ class WidgetInstrumentedTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var mock: MockIrTransmitter
 
+    private fun aquosSettings() = InMemorySettingsRepository().apply { setSelectedProfileId(SharpProfiles.AQUOS_NEC_EXT.id) }
+
     @Before
     fun installMockGraph() {
         mock = MockIrTransmitter()
-        SidduRemoteApp.overrideGraphForTesting(AppGraph(context, mock, InMemorySettingsRepository()))
+        SidduRemoteApp.overrideGraphForTesting(AppGraph(context, mock, aquosSettings()))
     }
 
     @After
     fun restoreRealGraph() = SidduRemoteApp.overrideGraphForTesting(null)
 
     private fun expectedSignal(command: RemoteCommand): IrSignal? =
-        SharpProfiles.DEFAULT.codes[command]?.encode()
+        SharpProfiles.AQUOS_NEC_EXT.codes[command]?.encode()
 
     @Test
     fun commandIntentsAreExplicitBroadcastsToTheProvider() {
@@ -133,7 +135,7 @@ class WidgetInstrumentedTest {
 
         // Simulate the process being killed and restarted: everything in memory is rebuilt from scratch.
         val afterRestart = MockIrTransmitter()
-        SidduRemoteApp.overrideGraphForTesting(AppGraph(context, afterRestart, InMemorySettingsRepository()))
+        SidduRemoteApp.overrideGraphForTesting(AppGraph(context, afterRestart, aquosSettings()))
         Thread.sleep(100)
 
         // The PendingIntents the launcher still holds must keep working against the new graph.

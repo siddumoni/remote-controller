@@ -2,8 +2,13 @@ package com.siddu.remote
 
 import android.app.Application
 import android.content.Context
+import com.siddu.remote.data.FireSettings
 import com.siddu.remote.data.SettingsRepository
+import com.siddu.remote.data.SharedPrefsFireSettings
 import com.siddu.remote.data.SharedPrefsSettingsRepository
+import com.siddu.remote.fire.AdbFireShell
+import com.siddu.remote.fire.FireController
+import com.siddu.remote.fire.FireShell
 import com.siddu.remote.ir.ConsumerIrTransmitter
 import com.siddu.remote.ir.IrTransmitter
 import com.siddu.remote.ir.profiles.SharpProfiles
@@ -21,14 +26,18 @@ class AppGraph(
     context: Context,
     val transmitter: IrTransmitter = ConsumerIrTransmitter(context),
     val settings: SettingsRepository = SharedPrefsSettingsRepository(context),
-    executor: Executor = newTransmitExecutor(),
+    executor: Executor = newTransmitExecutor("ir-transmit"),
+    val fireSettings: FireSettings = SharedPrefsFireSettings(context),
+    fireShell: FireShell = AdbFireShell(context),
+    fireExecutor: Executor = newTransmitExecutor("fire-adb"),
 ) {
     val registry = CommandRegistry(SharpProfiles.all, SharpProfiles.DEFAULT)
     val controller = RemoteController(transmitter, registry, settings, executor)
+    val fireController = FireController(fireShell, fireSettings, fireExecutor)
 
     companion object {
-        fun newTransmitExecutor(): Executor = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "ir-transmit").apply { isDaemon = true }
+        fun newTransmitExecutor(name: String): Executor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, name).apply { isDaemon = true }
         }
     }
 }

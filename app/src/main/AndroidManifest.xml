@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The only permission: a normal (install-time) permission needed by ConsumerIrManager.
-         There is intentionally no INTERNET permission. -->
+    <!-- TV remote: infrared transmit (normal, install-time permission). -->
     <uses-permission android:name="android.permission.TRANSMIT_IR" />
+
+    <!-- Fire TV remote: ADB over the home Wi-Fi network only. The app contacts no server on the
+         internet. Android 17 additionally requires a runtime "local network" permission. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- Not required so the app can install everywhere and report "no IR hardware" honestly. -->
     <uses-feature
@@ -41,6 +45,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/remote_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FireWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_name_fire">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/fire_widget_info" />
         </receiver>
     </application>
 </manifest>
