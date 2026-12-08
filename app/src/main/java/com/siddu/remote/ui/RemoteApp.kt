@@ -38,6 +38,7 @@ fun RemoteApp(
     val fireEndpoint by fireViewModel.endpoint.collectAsStateWithLifecycle()
     val fireEvent by fireViewModel.lastEvent.collectAsStateWithLifecycle()
     val fireMessage by fireViewModel.message.collectAsStateWithLifecycle()
+    val fireFast by fireViewModel.fastOn.collectAsStateWithLifecycle()
     val fireApps by fireViewModel.apps.collectAsStateWithLifecycle()
 
     BackHandler(enabled = screen != Screen.Remote) {
@@ -106,6 +107,9 @@ fun RemoteApp(
                 message = fireMessage,
                 onSaveAndTest = fireViewModel::saveAndTest,
                 onCustomize = { screen = Screen.FireCustomize },
+                fastOn = fireFast,
+                onEnableFast = fireViewModel::enableFast,
+                onDisableFast = fireViewModel::disableFast,
                 onBack = { screen = Screen.Remote },
             ) }
 

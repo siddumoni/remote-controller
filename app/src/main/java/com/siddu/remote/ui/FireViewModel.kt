@@ -46,10 +46,14 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
 
     val lastEvent: StateFlow<FireEvent?> = controller.events
 
+    private val _fast = MutableStateFlow(false)
+    val fastOn: StateFlow<Boolean> = _fast.asStateFlow()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             _layout.value = settings.layout()
             _endpoint.value = settings.endpoint().orEmpty()
+            _fast.value = controller.isFastOn()
         }
     }
 
@@ -83,6 +87,22 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
             _endpoint.value = parsed.toString()
             controller.testConnection { result -> _message.value = result.userMessage() }
         }
+    }
+
+    fun enableFast() {
+        _message.value = "Checking the Fire TV for fast mode..."
+        viewModelScope.launch(Dispatchers.IO) {
+            controller.enableFast { result ->
+                _fast.value = controller.isFastOn()
+                _message.value = result.userMessage()
+            }
+        }
+    }
+
+    fun disableFast() {
+        controller.disableFast()
+        _fast.value = false
+        _message.value = "Fast mode off"
     }
 
     // --- Layout customization ---------------------------------------------------------------

@@ -54,6 +54,28 @@ class FireController(
         }
     }
 
+    /** Looks for an input device that accepts fast `sendevent` keys and turns fast mode on if one is found. */
+    fun enableFast(onResult: (FireResult) -> Unit) {
+        submit(onResult) { endpoint ->
+            when (val outcome = shell.run(endpoint, "getevent -p")) {
+                is ShellOutcome.Error -> outcome.result
+                is ShellOutcome.Ok -> {
+                    val profile = FireFast.pick(FireFast.parseDevices(outcome.output))
+                    if (profile == null) {
+                        FireResult.Failed("Fast mode isn't available on this Fire TV. Standard mode stays on.")
+                    } else {
+                        settings.setFast(profile)
+                        FireResult.Done("Fast mode on. Try the buttons; if any misbehave, turn it off.")
+                    }
+                }
+            }
+        }
+    }
+
+    fun disableFast() = settings.setFast(null)
+
+    fun isFastOn(): Boolean = settings.fast() != null
+
     /** Lists every package installed on the Fire TV. [onResult] is always called once. */
     fun listApps(onResult: (AppListResult) -> Unit) {
         pending.incrementAndGet()
@@ -113,7 +135,8 @@ class FireController(
 
     private fun sendKey(endpoint: FireEndpoint, button: FireButton): FireResult {
         if (button == FireButton.SETTINGS) return openSettings(endpoint)
-        return when (val outcome = shell.send(endpoint, "input keyevent ${button.keyCode}")) {
+        val command = settings.fast()?.commandFor(button) ?: "input keyevent ${button.keyCode}"
+        return when (val outcome = shell.send(endpoint, command)) {
             is ShellOutcome.Error -> outcome.result
             is ShellOutcome.Ok ->
                 if (outcome.exitCode == 0) {

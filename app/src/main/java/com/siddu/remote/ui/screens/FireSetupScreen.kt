@@ -45,6 +45,9 @@ fun FireSetupScreen(
     message: String?,
     onSaveAndTest: (String) -> Unit,
     onCustomize: () -> Unit,
+    fastOn: Boolean,
+    onEnableFast: () -> Unit,
+    onDisableFast: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -121,6 +124,20 @@ fun FireSetupScreen(
             )
             message?.takeIf { it.isNotEmpty() }?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink)
+            }
+        }
+
+        SectionCard("Fast mode") {
+            Text(
+                "Sends buttons much faster by skipping the Fire TV's slow key command. It needs a working " +
+                    "connection first. Experimental: if a button stops working, turn it off.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+            )
+            if (fastOn) {
+                OutlinedButton(onClick = onDisableFast, modifier = Modifier.fillMaxWidth()) { Text("Fast mode is ON - turn off") }
+            } else {
+                Button(onClick = onEnableFast, modifier = Modifier.fillMaxWidth()) { Text("Enable fast mode") }
             }
         }
 

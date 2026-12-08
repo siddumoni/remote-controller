@@ -56,7 +56,7 @@ class AdbFireShell(context: Context) : FireShell {
 
     private fun write(endpoint: FireEndpoint, command: String): ShellOutcome {
         val shell = stream ?: openStream(connection(endpoint))
-        shell.write("$command >/dev/null 2>&1 &\n")
+        shell.write("( $command ) >/dev/null 2>&1 &\n")
         return ShellOutcome.Ok("", 0)
     }
 
