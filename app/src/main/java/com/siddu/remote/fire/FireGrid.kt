@@ -81,11 +81,16 @@ object FireGrid {
     }
 
     /** All widget rows in order, with the pad expanded. */
-    fun widgetRows(layout: FireLayout): List<List<FireCell?>> = blocks(layout).flatMap { block ->
-        when (block) {
-            FireBlock.Pad -> padRows()
-            FireBlock.Swipe -> emptyList()
-            is FireBlock.Row -> listOf(block.cells)
+    fun widgetRows(layout: FireLayout): List<List<FireCell?>> {
+        val blocks = blocks(layout)
+        // Widgets cannot swipe, so they always carry a D-pad, first when the layout has none.
+        val lead = if (blocks.none { it == FireBlock.Pad }) padRows() else emptyList()
+        return lead + blocks.flatMap { block ->
+            when (block) {
+                FireBlock.Pad -> padRows()
+                FireBlock.Swipe -> emptyList()
+                is FireBlock.Row -> listOf(block.cells)
+            }
         }
     }
 }

@@ -12,6 +12,7 @@
     <string name="cd_power">Power</string>
     <string name="cd_volume_up">Volume up</string>
     <string name="cd_volume_down">Volume down</string>
+    <string name="cd_mute">Mute</string>
     <string name="cd_menu">Menu</string>
     <string name="cd_settings">TV settings</string>
     <string name="cd_source">Source</string>

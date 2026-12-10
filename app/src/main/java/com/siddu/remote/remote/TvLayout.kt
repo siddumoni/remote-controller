@@ -4,6 +4,7 @@ package com.siddu.remote.remote
 enum class TvItem(val label: String, val subtitle: String? = null) {
     POWER("Power"),
     VOLUME("Volume + / -"),
+    MUTE("Mute"),
     MENU("Menu"),
     SETTINGS("Settings"),
     SOURCE("Source"),
@@ -16,7 +17,7 @@ enum class TvItem(val label: String, val subtitle: String? = null) {
     val isButton: Boolean get() = this in BUTTONS
 
     companion object {
-        val BUTTONS: Set<TvItem> = setOf(MENU, SETTINGS, SOURCE, BACK, PLAY_PAUSE)
+        val BUTTONS: Set<TvItem> = setOf(MUTE, MENU, SETTINGS, SOURCE, BACK, PLAY_PAUSE)
     }
 }
 
@@ -94,7 +95,7 @@ data class TvLayout(val entries: List<TvEntry>) {
         val DEFAULT = TvLayout(
             listOf(
                 TvEntry(TvItem.POWER), TvEntry(TvItem.VOLUME), TvEntry(TvItem.MENU), TvEntry(TvItem.SETTINGS),
-                TvEntry(TvItem.SOURCE), TvEntry(TvItem.PAD), TvEntry(TvItem.BACK), TvEntry(TvItem.PLAY_PAUSE),
+                TvEntry(TvItem.SOURCE), TvEntry(TvItem.PAD), TvEntry(TvItem.BACK), TvEntry(TvItem.PLAY_PAUSE), TvEntry(TvItem.MUTE),
                 TvEntry(TvItem.SWIPE, enabled = false),
             ),
         )

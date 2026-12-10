@@ -77,6 +77,8 @@ object FireLightning {
         FireButton.BACK -> key("back")
         FireButton.HOME -> key("home")
         FireButton.MENU -> key("menu")
+        // The official app's power key puts the stick to sleep, so the TV drops to an empty source.
+        FireButton.POWER, FireButton.SLEEP -> key("sleep")
         FireButton.PLAY_PAUSE -> LightningCommand(listOf(LightningRequest("/v1/media?action=play")))
         FireButton.REWIND -> scan("back")
         FireButton.FAST_FORWARD -> scan("forward")

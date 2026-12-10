@@ -49,8 +49,15 @@ class FireLightningTest {
     }
 
     @Test
+    fun `power and sleep use the official sleep action`() {
+        listOf(FireButton.POWER, FireButton.SLEEP).forEach {
+            assertEquals("/v1/FireTV?action=sleep", FireLightning.commandFor(it)!!.requests[0].path)
+        }
+    }
+
+    @Test
     fun `keys without an official call have none`() {
-        listOf(FireButton.POWER, FireButton.VOLUME_UP, FireButton.MUTE, FireButton.SLEEP, FireButton.SETTINGS)
+        listOf(FireButton.VOLUME_UP, FireButton.MUTE, FireButton.SETTINGS)
             .forEach { assertNull(it.name, FireLightning.commandFor(it)) }
     }
 
