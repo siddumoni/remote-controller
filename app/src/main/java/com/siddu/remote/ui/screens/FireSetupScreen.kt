@@ -45,6 +45,14 @@ fun FireSetupScreen(
     message: String?,
     onSaveAndTest: (String) -> Unit,
     onCustomize: () -> Unit,
+    found: List<String>,
+    scanning: Boolean,
+    paired: Boolean,
+    onScan: () -> Unit,
+    onChooseHost: (String) -> Unit,
+    onShowPin: () -> Unit,
+    onPair: (String) -> Unit,
+    onUnpair: () -> Unit,
     fastOn: Boolean,
     onEnableFast: () -> Unit,
     onDisableFast: () -> Unit,
@@ -73,7 +81,49 @@ fun FireSetupScreen(
     ) {
         ScreenHeader("Fire TV setup", onBack)
 
-        SectionCard("1. Turn on ADB debugging on the Fire TV") {
+        androidx.compose.runtime.LaunchedEffect(granted) {
+            if (granted && savedEndpoint.isEmpty()) onScan()
+        }
+        var pin by rememberSaveable { mutableStateOf("") }
+        SectionCard("Pair like the Fire TV app (recommended)") {
+            Text(
+                if (paired) "Paired. Buttons use the Fire TV's own remote service, with no ADB." else
+                    "No debugging needed: find your Fire TV, show a PIN on the TV, and type it here.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (paired) Positive else Ink,
+            )
+            OutlinedButton(onClick = onScan, enabled = !scanning, modifier = Modifier.fillMaxWidth()) {
+                Text(if (scanning) "Looking..." else "Find my Fire TV")
+            }
+            found.forEach { host ->
+                OutlinedButton(onClick = { onChooseHost(host) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (host == savedEndpoint) "$host (selected)" else host)
+                }
+            }
+            if (savedEndpoint.isNotEmpty()) {
+                Text("Fire TV: $savedEndpoint", style = MaterialTheme.typography.bodySmall, color = Muted)
+                Button(onClick = onShowPin, modifier = Modifier.fillMaxWidth()) { Text("Show PIN on TV") }
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { pin = it.filter(Char::isDigit).take(4) },
+                    label = { Text("4-digit PIN") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(onClick = { onPair(pin) }, enabled = pin.length == 4, modifier = Modifier.fillMaxWidth()) {
+                    Text("Pair")
+                }
+            }
+            if (paired) {
+                OutlinedButton(onClick = onUnpair, modifier = Modifier.fillMaxWidth()) { Text("Unpair") }
+            }
+            message?.takeIf { it.isNotEmpty() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink)
+            }
+        }
+
+        SectionCard("Optional: ADB debugging (power, volume, typing, fast mode)") {
             Text(
                 "Settings > My Fire TV > About: select the device name (Fire TV Stick) seven times to unlock developer options. " +
                     "Then Settings > My Fire TV > Developer options > ADB debugging: On.",
@@ -88,7 +138,7 @@ fun FireSetupScreen(
         }
 
         if (permissionRequired) {
-            SectionCard("2. Allow local network access") {
+            SectionCard("Allow local network access") {
                 Text(
                     if (granted) "Allowed: the app can reach devices on your Wi-Fi." else
                         "Android 17 blocks apps from reaching devices on your Wi-Fi until you allow this.",

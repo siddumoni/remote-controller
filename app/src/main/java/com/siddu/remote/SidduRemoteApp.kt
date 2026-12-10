@@ -30,10 +30,11 @@ class AppGraph(
     val fireSettings: FireSettings = SharedPrefsFireSettings(context),
     fireShell: FireShell = AdbFireShell(context),
     fireExecutor: Executor = newTransmitExecutor("fire-adb"),
+    fireLightning: com.siddu.remote.fire.LightningApi = com.siddu.remote.fire.HttpLightningApi(),
 ) {
     val registry = CommandRegistry(SharpProfiles.all, SharpProfiles.DEFAULT)
     val controller = RemoteController(transmitter, registry, settings, executor)
-    val fireController = FireController(fireShell, fireSettings, fireExecutor)
+    val fireController = FireController(fireShell, fireSettings, fireExecutor, fireLightning)
 
     companion object {
         fun newTransmitExecutor(name: String): Executor = Executors.newSingleThreadExecutor { runnable ->

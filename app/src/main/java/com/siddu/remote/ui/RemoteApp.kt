@@ -43,6 +43,9 @@ fun RemoteApp(
     val fireFast by fireViewModel.fastOn.collectAsStateWithLifecycle()
     val tvLayout by viewModel.tvLayout.collectAsStateWithLifecycle()
     val keyboardShown by fireViewModel.keyboardShown.collectAsStateWithLifecycle()
+    val firePaired by fireViewModel.paired.collectAsStateWithLifecycle()
+    val fireFound by fireViewModel.found.collectAsStateWithLifecycle()
+    val fireScanning by fireViewModel.scanning.collectAsStateWithLifecycle()
     val fireApps by fireViewModel.apps.collectAsStateWithLifecycle()
 
     BackHandler(enabled = screen != Screen.Remote) {
@@ -148,6 +151,14 @@ fun RemoteApp(
                 message = fireMessage,
                 onSaveAndTest = fireViewModel::saveAndTest,
                 onCustomize = { screen = Screen.FireCustomize },
+                found = fireFound,
+                scanning = fireScanning,
+                paired = firePaired,
+                onScan = fireViewModel::scanForFireTv,
+                onChooseHost = fireViewModel::chooseHost,
+                onShowPin = fireViewModel::showPin,
+                onPair = fireViewModel::pair,
+                onUnpair = fireViewModel::unpair,
                 fastOn = fireFast,
                 onEnableFast = fireViewModel::enableFast,
                 onDisableFast = fireViewModel::disableFast,

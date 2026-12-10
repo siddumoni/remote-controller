@@ -14,6 +14,10 @@ interface FireSettings {
     /** Fast (sendevent) key profile, or null when fast mode is off. */
     fun fast(): FireFastProfile?
     fun setFast(profile: FireFastProfile?)
+
+    /** Client token from pairing with the Fire TV (official remote protocol), or null when not paired. */
+    fun token(): String?
+    fun setToken(token: String?)
 }
 
 class SharedPrefsFireSettings(context: Context) : FireSettings {
@@ -33,6 +37,14 @@ class SharedPrefsFireSettings(context: Context) : FireSettings {
         prefs.edit().putString(KEY_LAYOUT, layout.serialize()).apply()
     }
 
+    override fun token(): String? = prefs.getString(KEY_TOKEN, null)
+
+    override fun setToken(token: String?) {
+        val editor = prefs.edit()
+        if (token.isNullOrBlank()) editor.remove(KEY_TOKEN) else editor.putString(KEY_TOKEN, token)
+        editor.apply()
+    }
+
     override fun fast(): FireFastProfile? = FireFastProfile.deserialize(prefs.getString(KEY_FAST, null))
 
     override fun setFast(profile: FireFastProfile?) {
@@ -43,6 +55,7 @@ class SharedPrefsFireSettings(context: Context) : FireSettings {
 
     companion object {
         private const val KEY_FAST = "fast"
+        private const val KEY_TOKEN = "lightning_token"
         const val PREFS_NAME = "siddu_remote_fire"
         private const val KEY_ENDPOINT = "endpoint"
         private const val KEY_LAYOUT = "layout_v2"
@@ -54,6 +67,14 @@ class InMemoryFireSettings(
     @Volatile private var layout: FireLayout = FireLayout.DEFAULT,
     @Volatile private var fast: FireFastProfile? = null,
 ) : FireSettings {
+    @Volatile private var token: String? = null
+
+    override fun token(): String? = token
+
+    override fun setToken(token: String?) {
+        this.token = token?.takeIf { it.isNotBlank() }
+    }
+
     override fun fast(): FireFastProfile? = fast
 
     override fun setFast(profile: FireFastProfile?) {
