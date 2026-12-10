@@ -48,6 +48,8 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _fast = MutableStateFlow(false)
     val fastOn: StateFlow<Boolean> = _fast.asStateFlow()
+    private val _paired = MutableStateFlow(false)
+    val paired: StateFlow<Boolean> = _paired.asStateFlow()
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -112,8 +114,6 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     val found: StateFlow<List<String>> = _found.asStateFlow()
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
-    private val _paired = MutableStateFlow(false)
-    val paired: StateFlow<Boolean> = _paired.asStateFlow()
 
     fun scanForFireTv() {
         if (_scanning.value) return
