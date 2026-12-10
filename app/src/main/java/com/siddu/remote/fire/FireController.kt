@@ -243,6 +243,135 @@ class FireController(
 
     fun isPairedNow(): Boolean = settings.token() != null
 
+    private fun sendKey(endpoint: FireEndpoint, button: FireButton): FireResult {
+        if (button == FireButton.SETTINGS) return openSettings(endpoint)
+        lightningKey(endpoint, button)?.let { return it }
+        val fast = settings.fast()
+        val command = fast?.commandFor(button) ?: "input keyevent ${button.keyCode}"
+        val result = when (val outcome = shell.send(endpoint, command)) {
+            is ShellOutcome.Error -> outcome.result
+            is ShellOutcome.Ok ->
+                if (outcome.exitCode == 0) {
+                    FireResult.Done("Sent ${button.label}")
+                } else {
+                    FireResult.Failed("Fire TV rejected ${button.label}: ${outcome.output.trim()}")
+                }
+        }
+        if (fast != null) refreshFastIfDue(endpoint, fast)
+        return result
+    }
+
+    /**
+     * Sends the key the way the official Fire TV app does (HTTPS, no ADB) when the phone is paired.
+     * Returns null when this key has no such call or pairing is missing/expired, so ADB handles it.
+     */
+    private fun lightningKey(endpoint: FireEndpoint, button: FireButton): FireResult? {
+        val token = settings.token() ?: return null
+        val command = FireLightning.commandFor(button) ?: return null
+        var result = lightning.send(endpoint.host, token, command)
+        if (result is LightningResult.Unreachable) {
+            // A sleeping Fire TV doesn't listen on 8080 until it is woken.
+            lightning.wake(endpoint.host)
+            try {
+                Thread.sleep(WAKE_WAIT_MS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            result = lightning.send(endpoint.host, token, command)
+        }
+        return when (result) {
+            is LightningResult.Ok -> FireResult.Done("Sent ${button.label}")
+            LightningResult.Unauthorized -> {
+                settings.setToken(null)
+                null
+            }
+            is LightningResult.Unreachable -> FireResult.Unreachable(endpoint.toString(), result.detail)
+            is LightningResult.Failed -> FireResult.Failed("Fire TV answered ${result.code}")
+        }
+    }
+
+    /** Step 1 of pairing: makes the Fire TV show a 4-digit PIN on screen. */
+    fun showPin(onResult: (FireResult) -> Unit) {
+        submit(onResult) { endpoint ->
+            lightning.wake(endpoint.host)
+            when (val r = lightning.pinDisplay(endpoint.host, "Siddu Remote")) {
+                is LightningResult.Ok -> FireResult.Done("Enter the 4-digit PIN shown on your TV")
+                is LightningResult.Unreachable -> FireResult.Unreachable(endpoint.toString(), r.detail)
+                LightningResult.Unauthorized -> FireResult.Failed("The Fire TV refused the request")
+                is LightningResult.Failed -> FireResult.Failed("Fire TV answered ${r.code}")
+            }
+        }
+    }
+
+    /** Step 2 of pairing: checks the PIN and keeps the token the Fire TV hands out. */
+    fun pair(pin: String, onResult: (FireResult) -> Unit) {
+        if (!FireLightning.isValidPin(pin)) {
+            safeCall(onResult, FireResult.Failed("The PIN is 4 digits"))
+            return
+        }
+        submit(onResult) { endpoint ->
+            when (val r = lightning.pinVerify(endpoint.host, pin)) {
+                is LightningResult.Ok -> {
+                    val token = FireLightning.parseToken(r.body)
+                    if (token == null) {
+                        FireResult.Failed("Pairing answered without a token")
+                    } else {
+                        settings.setToken(token)
+                        FireResult.Done("Paired with your Fire TV")
+                    }
+                }
+                is LightningResult.Unreachable -> FireResult.Unreachable(endpoint.toString(), r.detail)
+                LightningResult.Unauthorized -> FireResult.Failed("Wrong PIN. Show a new one and try again.")
+                is LightningResult.Failed -> FireResult.Failed("Wrong PIN or Fire TV answered ${r.code}")
+            }
+        }
+    }
+
+    fun isPaired(): Boolean = settings.token() != null
+
+    fun unpair() = settings.setToken(null)
+
+    /** Re-finds the fast-mode input node about once a minute, because its number changes on reconnects. */
+    private fun refreshFastIfDue(endpoint: FireEndpoint, old: FireFastProfile) {
+        val now = System.currentTimeMillis()
+        if (now - lastFastCheck < FAST_CHECK_MS) return
+        lastFastCheck = now
+        val outcome = shell.run(endpoint, "getevent -p") as? ShellOutcome.Ok ?: return
+        val found = FireFast.refresh(FireFast.parseDevices(outcome.output), old) ?: return
+        if (found != old) settings.setFast(found)
+    }
+
+    /** Opens the Fire TV settings; falls back to the settings key if the intent is refused. */
+    private fun openSettings(endpoint: FireEndpoint): FireResult {
+        when (val outcome = shell.run(endpoint, "am start -a android.settings.SETTINGS")) {
+            is ShellOutcome.Error -> return outcome.result
+            is ShellOutcome.Ok ->
+                if (outcome.exitCode == 0 && !outcome.output.contains("Error")) return FireResult.Done("Sent Settings")
+        }
+        return when (val outcome = shell.send(endpoint, "input keyevent ${FireButton.SETTINGS.keyCode}")) {
+            is ShellOutcome.Error -> outcome.result
+            is ShellOutcome.Ok -> FireResult.Done("Sent Settings")
+        }
+    }
+
+    private fun launchApp(endpoint: FireEndpoint, packageName: String, label: String): FireResult {
+        if (!FireApps.isValidPackage(packageName)) return FireResult.Failed("Invalid app package: $packageName")
+        settings.token()?.let { token ->
+            if (lightning.send(endpoint.host, token, FireLightning.launchCommand(packageName)) is LightningResult.Ok) {
+                return FireResult.Done("Opened $label")
+            }
+        }
+        for (category in LAUNCH_CATEGORIES) {
+            when (val outcome = shell.run(endpoint, "monkey -p $packageName -c $category 1")) {
+                is ShellOutcome.Error -> return outcome.result
+                is ShellOutcome.Ok -> if (outcome.output.contains("Events injected: 1")) {
+                    return FireResult.Done("Opened $label")
+                }
+            }
+        }
+        return FireResult.Failed("Could not open $label. Is it installed on the Fire TV?")
+    }
+
     private fun publish(result: FireResult) {
         if (result is FireResult.Dropped) return
         synchronized(lock) {
