@@ -46,10 +46,14 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
 
     val lastEvent: StateFlow<FireEvent?> = controller.events
 
+    private val _fast = MutableStateFlow(false)
+    val fastOn: StateFlow<Boolean> = _fast.asStateFlow()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             _layout.value = settings.layout()
             _endpoint.value = settings.endpoint().orEmpty()
+            _fast.value = controller.isFastOn()
         }
     }
 
@@ -84,6 +88,52 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
             controller.testConnection { result -> _message.value = result.userMessage() }
         }
     }
+
+    fun enableFast() {
+        _message.value = "Checking the Fire TV for fast mode..."
+        viewModelScope.launch(Dispatchers.IO) {
+            controller.enableFast { result ->
+                _fast.value = controller.isFastOn()
+                _message.value = result.userMessage()
+            }
+        }
+    }
+
+    fun disableFast() {
+        controller.disableFast()
+        _fast.value = false
+        _message.value = "Fast mode off"
+    }
+
+    // --- Typing on the TV -------------------------------------------------------------------
+
+    private val _keyboard = MutableStateFlow(false)
+    val keyboardShown: StateFlow<Boolean> = _keyboard.asStateFlow()
+    private var typed = ""
+    private var typingJob: kotlinx.coroutines.Job? = null
+
+    fun pollKeyboard() {
+        if (_endpoint.value.isEmpty()) return
+        controller.keyboardShown { shown -> if (shown != null) _keyboard.value = shown }
+    }
+
+    fun onTextChanged(current: String) {
+        typingJob?.cancel()
+        typingJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(250)
+            val diff = com.siddu.remote.fire.FireText.diff(typed, current)
+            typed = current
+            if (diff.backspaces > 0) controller.backspace(diff.backspaces)
+            if (diff.text.isNotEmpty()) controller.typeText(diff.text)
+        }
+    }
+
+    fun typingReset() {
+        typingJob?.cancel()
+        typed = ""
+    }
+
+    fun enter() = controller.enter()
 
     // --- Layout customization ---------------------------------------------------------------
 

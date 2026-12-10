@@ -102,6 +102,7 @@ private fun EntryRow(
             )
             val sub = when (entry.kind) {
                 FireEntryKind.PAD -> "Up, down, left, right and OK"
+                FireEntryKind.SWIPE -> "Touch pad: swipe to move, tap for OK"
                 FireEntryKind.APP -> "App hotkey: ${entry.key}"
                 FireEntryKind.BUTTON -> null
             }
@@ -117,7 +118,7 @@ private fun EntryRow(
 }
 
 @Composable
-private fun ArrowButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun ArrowButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(44.dp)

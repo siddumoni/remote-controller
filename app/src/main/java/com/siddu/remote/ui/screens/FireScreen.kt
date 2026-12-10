@@ -17,13 +17,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.siddu.remote.fire.FireApps
 import com.siddu.remote.fire.FireBlock
 import com.siddu.remote.fire.FireButton
 import com.siddu.remote.fire.FireCell
@@ -36,13 +40,17 @@ import com.siddu.remote.fire.userMessage
 import com.siddu.remote.ui.components.Dpad
 import com.siddu.remote.ui.components.DpadKey
 import com.siddu.remote.ui.components.KeySurface
+import com.siddu.remote.ui.FireIcons
+import com.siddu.remote.ui.components.KeyIcon
 import com.siddu.remote.ui.components.ModeSwitch
+import com.siddu.remote.ui.components.SwipePad
 import com.siddu.remote.ui.components.RemoteHeader
 import com.siddu.remote.ui.components.RemoteMode
 import com.siddu.remote.ui.theme.Canvas
 import com.siddu.remote.ui.theme.Caution
-import com.siddu.remote.ui.theme.Indigo
-import com.siddu.remote.ui.theme.IndigoSoft
+import com.siddu.remote.ui.theme.AppNavy
+import com.siddu.remote.ui.theme.AppRed
+import com.siddu.remote.ui.theme.FireOrangeSoft
 import com.siddu.remote.ui.theme.Ink
 import com.siddu.remote.ui.theme.Muted
 import com.siddu.remote.ui.theme.Positive
@@ -57,11 +65,24 @@ fun FireScreen(
     onPress: (FireButton) -> Unit,
     onLaunch: (packageName: String, label: String) -> Unit,
     onOpenSetup: () -> Unit,
+    keyboardShown: Boolean,
+    onPollKeyboard: () -> Unit,
+    onTextChange: (String) -> Unit,
+    onEnter: () -> Unit,
+    onTypingReset: () -> Unit,
 ) {
+    if (endpoint.isNotEmpty()) {
+        androidx.compose.runtime.LaunchedEffect(endpoint) {
+            while (true) {
+                onPollKeyboard()
+                kotlinx.coroutines.delay(2_000)
+            }
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color.White, Canvas)))
+            .background(Brush.verticalGradient(listOf(Color.White, com.siddu.remote.ui.theme.FireCanvas)))
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -72,7 +93,9 @@ fun FireScreen(
         ModeSwitch(mode, onModeChange)
         Spacer(Modifier.height(14.dp))
         FireStatusPanel(endpoint, event)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(12.dp))
+        TypingField(keyboardShown, onTextChange, onEnter, onTypingReset)
+        Spacer(Modifier.height(18.dp))
 
         val blocks = FireGrid.blocks(layout)
         if (blocks.isEmpty()) {
@@ -87,17 +110,12 @@ fun FireScreen(
         for (block in blocks) {
             when (block) {
                 FireBlock.Pad -> {
-                    Dpad(onKey = { key ->
-                        onPress(
-                            when (key) {
-                                DpadKey.UP -> FireButton.UP
-                                DpadKey.DOWN -> FireButton.DOWN
-                                DpadKey.LEFT -> FireButton.LEFT
-                                DpadKey.RIGHT -> FireButton.RIGHT
-                                DpadKey.OK -> FireButton.OK
-                            },
-                        )
-                    })
+                    Dpad(onKey = { onPress(it.toFireButton()) })
+                    Spacer(Modifier.height(18.dp))
+                }
+
+                FireBlock.Swipe -> {
+                    SwipePad(onKey = { onPress(it.toFireButton()) })
                     Spacer(Modifier.height(18.dp))
                 }
 
@@ -130,7 +148,17 @@ private fun FireKeyCell(
     modifier: Modifier,
 ) {
     val action = cell.action
-    val isApp = action is FireCellAction.App
+    val brand = (action as? FireCellAction.App)?.let { FireApps.brandOf(it.packageName) }
+    val container = when (brand) {
+        FireApps.Brand.YOUTUBE -> AppRed
+        FireApps.Brand.HOTSTAR -> AppNavy
+        FireApps.Brand.OTHER -> FireOrangeSoft
+        null -> Color.White
+    }
+    val content = when (brand) {
+        FireApps.Brand.YOUTUBE, FireApps.Brand.HOTSTAR -> Color.White
+        else -> Ink
+    }
     KeySurface(
         label = cell.description,
         repeat = (action as? FireCellAction.Key)?.button?.repeatable == true,
@@ -142,16 +170,29 @@ private fun FireKeyCell(
         },
         modifier = modifier.height(58.dp),
         shape = RoundedCornerShape(29.dp),
-        containerColor = if (isApp) IndigoSoft else Color.White,
+        containerColor = container,
         elevation = 4.dp,
     ) {
-        Text(
-            cell.label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (isApp) Indigo else Ink,
-            maxLines = 1,
-        )
+        val icon = (action as? FireCellAction.Key)?.button?.let { FireIcons.forButton(it) }
+        if (icon != null) {
+            KeyIcon(icon, content, 26.dp)
+        } else {
+            Text(
+                cell.label,
+                style = MaterialTheme.typography.labelLarge,
+                color = content,
+                maxLines = 1,
+            )
+        }
     }
+}
+
+private fun DpadKey.toFireButton(): FireButton = when (this) {
+    DpadKey.UP -> FireButton.UP
+    DpadKey.DOWN -> FireButton.DOWN
+    DpadKey.LEFT -> FireButton.LEFT
+    DpadKey.RIGHT -> FireButton.RIGHT
+    DpadKey.OK -> FireButton.OK
 }
 
 @Composable
@@ -183,4 +224,47 @@ private fun FireStatusPanel(endpoint: String, event: FireEvent?) {
             )
         }
     }
+}
+
+/** Phone keyboard for the TV's text boxes. Opens by itself when the Fire TV reports its keyboard is up. */
+@Composable
+private fun TypingField(
+    shown: Boolean,
+    onChange: (String) -> Unit,
+    onEnter: () -> Unit,
+    onReset: () -> Unit,
+) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    androidx.compose.runtime.LaunchedEffect(shown) {
+        text = ""
+        onReset()
+        if (shown) {
+            focus.requestFocus()
+            keyboard?.show()
+        } else {
+            focusManager.clearFocus()
+        }
+    }
+    androidx.compose.material3.OutlinedTextField(
+        value = text,
+        onValueChange = { raw ->
+            val clean = raw.filter { it in ' '..'~' && it != '%' }
+            text = clean
+            onChange(clean)
+        },
+        label = { Text("Type on TV") },
+        placeholder = { Text("Opens by itself when the TV asks for text") },
+        singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+        ),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onEnter() }, onDone = { onEnter() }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focus),
+    )
 }

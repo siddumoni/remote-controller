@@ -21,6 +21,7 @@ class FireController(
     private val executor: Executor,
 ) {
     private val pending = AtomicInteger(0)
+    @Volatile private var lastFastCheck = 0L
     private val lock = Any()
     private var seq = 0L
 
@@ -53,6 +54,95 @@ class FireController(
             }
         }
     }
+
+    /** Looks for an input device that accepts fast `sendevent` keys and turns fast mode on if one is found. */
+    fun enableFast(onResult: (FireResult) -> Unit) {
+        submit(onResult) { endpoint ->
+            when (val outcome = shell.run(endpoint, "getevent -p")) {
+                is ShellOutcome.Error -> outcome.result
+                is ShellOutcome.Ok -> {
+                    val profile = FireFast.pick(FireFast.parseDevices(outcome.output))
+                    if (profile == null) {
+                        FireResult.Failed("Fast mode isn't available on this Fire TV. Standard mode stays on.")
+                    } else {
+                        settings.setFast(profile)
+                        FireResult.Done("Fast mode on. Try the buttons; if any misbehave, turn it off.")
+                    }
+                }
+            }
+        }
+    }
+
+    /** Types [text] into the focused field on the TV (printable ASCII only). Runs in order, not in the background. */
+    fun typeText(text: String, onResult: (FireResult) -> Unit = {}) {
+        val command = FireText.textCommand(text) ?: return
+        submit(onResult) { endpoint -> runTyping(endpoint, command, "Typed") }
+    }
+
+    fun backspace(count: Int, onResult: (FireResult) -> Unit = {}) {
+        val command = FireText.backspaceCommand(count) ?: return
+        submit(onResult) { endpoint -> runTyping(endpoint, command, "Deleted") }
+    }
+
+    fun enter(onResult: (FireResult) -> Unit = {}) {
+        submit(onResult) { endpoint -> runTyping(endpoint, FireText.enterCommand(), "Sent Enter") }
+    }
+
+    private fun runTyping(endpoint: FireEndpoint, command: String, done: String): FireResult =
+        when (val outcome = shell.run(endpoint, command)) {
+            is ShellOutcome.Error -> outcome.result
+            is ShellOutcome.Ok ->
+                if (outcome.exitCode == 0) FireResult.Done(done) else FireResult.Failed("Typing failed: ${outcome.output.trim()}")
+        }
+
+    /**
+     * Asks the Fire TV whether its on-screen keyboard is showing. [onResult] gets null when the check
+     * was skipped (commands are queued, no address) or could not tell. Never publishes status events.
+     */
+    fun keyboardShown(onResult: (Boolean?) -> Unit) {
+        val endpoint = FireEndpoint.parse(settings.endpoint())
+        if (endpoint == null || pending.get() > 0) {
+            safeBool(onResult, null)
+            return
+        }
+        pending.incrementAndGet()
+        try {
+            executor.execute {
+                val answer: Boolean? = try {
+                    when (val outcome = shell.run(endpoint, "dumpsys input_method | grep -iE 'mInputShown|InputViewShown'")) {
+                        is ShellOutcome.Ok -> outcome.output.let { out ->
+                            when {
+                                out.contains("InputShown=true", true) || out.contains("InputViewShown=true", true) -> true
+                                out.contains("InputShown=false", true) || out.contains("InputViewShown=false", true) -> false
+                                else -> null
+                            }
+                        }
+                        is ShellOutcome.Error -> null
+                    }
+                } catch (_: Throwable) {
+                    null
+                } finally {
+                    pending.decrementAndGet()
+                }
+                safeBool(onResult, answer)
+            }
+        } catch (_: RejectedExecutionException) {
+            pending.decrementAndGet()
+            safeBool(onResult, null)
+        }
+    }
+
+    private fun safeBool(onResult: (Boolean?) -> Unit, value: Boolean?) {
+        try {
+            onResult(value)
+        } catch (_: Throwable) {
+            // Callback errors must not break the command thread.
+        }
+    }
+
+    fun disableFast() = settings.setFast(null)
+
+    fun isFastOn(): Boolean = settings.fast() != null
 
     /** Lists every package installed on the Fire TV. [onResult] is always called once. */
     fun listApps(onResult: (AppListResult) -> Unit) {
@@ -111,8 +201,11 @@ class FireController(
         }
     }
 
-    private fun sendKey(endpoint: FireEndpoint, button: FireButton): FireResult =
-        when (val outcome = shell.run(endpoint, "input keyevent ${button.keyCode}")) {
+    private fun sendKey(endpoint: FireEndpoint, button: FireButton): FireResult {
+        if (button == FireButton.SETTINGS) return openSettings(endpoint)
+        val fast = settings.fast()
+        val command = fast?.commandFor(button) ?: "input keyevent ${button.keyCode}"
+        val result = when (val outcome = shell.send(endpoint, command)) {
             is ShellOutcome.Error -> outcome.result
             is ShellOutcome.Ok ->
                 if (outcome.exitCode == 0) {
@@ -121,6 +214,32 @@ class FireController(
                     FireResult.Failed("Fire TV rejected ${button.label}: ${outcome.output.trim()}")
                 }
         }
+        if (fast != null) refreshFastIfDue(endpoint, fast)
+        return result
+    }
+
+    /** Re-finds the fast-mode input node about once a minute, because its number changes on reconnects. */
+    private fun refreshFastIfDue(endpoint: FireEndpoint, old: FireFastProfile) {
+        val now = System.currentTimeMillis()
+        if (now - lastFastCheck < FAST_CHECK_MS) return
+        lastFastCheck = now
+        val outcome = shell.run(endpoint, "getevent -p") as? ShellOutcome.Ok ?: return
+        val found = FireFast.refresh(FireFast.parseDevices(outcome.output), old) ?: return
+        if (found != old) settings.setFast(found)
+    }
+
+    /** Opens the Fire TV settings; falls back to the settings key if the intent is refused. */
+    private fun openSettings(endpoint: FireEndpoint): FireResult {
+        when (val outcome = shell.run(endpoint, "am start -a android.settings.SETTINGS")) {
+            is ShellOutcome.Error -> return outcome.result
+            is ShellOutcome.Ok ->
+                if (outcome.exitCode == 0 && !outcome.output.contains("Error")) return FireResult.Done("Sent Settings")
+        }
+        return when (val outcome = shell.send(endpoint, "input keyevent ${FireButton.SETTINGS.keyCode}")) {
+            is ShellOutcome.Error -> outcome.result
+            is ShellOutcome.Ok -> FireResult.Done("Sent Settings")
+        }
+    }
 
     private fun launchApp(endpoint: FireEndpoint, packageName: String, label: String): FireResult {
         if (!FireApps.isValidPackage(packageName)) return FireResult.Failed("Invalid app package: $packageName")
@@ -153,6 +272,7 @@ class FireController(
 
     companion object {
         /** Up to this many repeat presses may wait in the queue; further ones are dropped. */
+        private const val FAST_CHECK_MS = 60_000L
         const val MAX_QUEUED_REPEATS = 3
         private const val PING = "siddu-remote-ok"
         private val LAUNCH_CATEGORIES = listOf("android.intent.category.LAUNCHER", "android.intent.category.LEANBACK_LAUNCHER")

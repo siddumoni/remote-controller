@@ -1,6 +1,6 @@
 package com.siddu.remote.fire
 
-enum class FireEntryKind { PAD, BUTTON, APP }
+enum class FireEntryKind { PAD, SWIPE, BUTTON, APP }
 
 /** One item of the user's Fire TV remote: the navigation pad, a single key, or an app hotkey. */
 data class FireEntry(
@@ -14,6 +14,7 @@ data class FireEntry(
     val title: String
         get() = when (kind) {
             FireEntryKind.PAD -> "Navigation pad"
+            FireEntryKind.SWIPE -> "Swipe pad"
             FireEntryKind.BUTTON -> FireButton.fromName(key)?.label ?: key
             FireEntryKind.APP -> label.ifBlank { key }
         }
@@ -58,24 +59,25 @@ data class FireLayout(val entries: List<FireEntry>) {
 
     companion object {
         const val PAD_KEY = "pad"
+        const val SWIPE_KEY = "swipe"
 
         val DEFAULT: FireLayout = FireLayout(
             buildList {
                 add(FireEntry(FireEntryKind.PAD, PAD_KEY))
+                add(FireEntry(FireEntryKind.SWIPE, SWIPE_KEY, enabled = false))
+                add(FireEntry(FireEntryKind.BUTTON, FireButton.POWER.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.HOME.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.BACK.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.MENU.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.REWIND.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.PLAY_PAUSE.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.FAST_FORWARD.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.VOLUME_DOWN.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.MUTE.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.VOLUME_UP.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.SLEEP.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.WAKE.name, enabled = false))
+                add(FireEntry(FireEntryKind.BUTTON, FireButton.SETTINGS.name))
                 FireApps.presets.forEach {
                     add(FireEntry(FireEntryKind.APP, it.packageName, true, it.label))
                 }
+                add(FireEntry(FireEntryKind.BUTTON, FireButton.PLAY_PAUSE.name))
+                add(FireEntry(FireEntryKind.BUTTON, FireButton.SLEEP.name))
+                for (b in listOf(
+                    FireButton.REWIND, FireButton.FAST_FORWARD, FireButton.VOLUME_DOWN, FireButton.MUTE,
+                    FireButton.VOLUME_UP, FireButton.WAKE, FireButton.MENU,
+                )) add(FireEntry(FireEntryKind.BUTTON, b.name, enabled = false))
             },
         )
 
@@ -83,7 +85,14 @@ data class FireLayout(val entries: List<FireEntry>) {
         fun deserialize(text: String?): FireLayout {
             if (text.isNullOrBlank()) return DEFAULT
             val parsed = text.split('\n').mapNotNull { parseLine(it) }.distinctBy { it.id }
-            return if (parsed.isEmpty()) DEFAULT else FireLayout(parsed)
+            if (parsed.isEmpty()) return DEFAULT
+            // Layouts saved before the Power key existed gain it in front of the other keys.
+            val power = FireEntry(FireEntryKind.BUTTON, FireButton.POWER.name)
+            if (parsed.none { it.id == power.id }) {
+                val at = parsed.indexOfFirst { it.kind == FireEntryKind.BUTTON }.let { if (it < 0) parsed.size else it }
+                return FireLayout(parsed.toMutableList().apply { add(at, power) })
+            }
+            return FireLayout(parsed)
         }
 
         private fun parseLine(line: String): FireEntry? {
@@ -96,6 +105,9 @@ data class FireLayout(val entries: List<FireEntry>) {
             return when (kind) {
                 FireEntryKind.PAD ->
                     if (key == PAD_KEY) FireEntry(kind, PAD_KEY, enabled) else null
+
+                FireEntryKind.SWIPE ->
+                    if (key == SWIPE_KEY) FireEntry(kind, SWIPE_KEY, enabled) else null
 
                 FireEntryKind.BUTTON -> {
                     val button = FireButton.fromName(key)

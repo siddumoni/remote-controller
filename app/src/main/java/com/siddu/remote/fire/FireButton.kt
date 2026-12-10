@@ -10,11 +10,13 @@ enum class FireButton(
     val keyCode: Int,
     val repeatable: Boolean = false,
 ) {
+    POWER("Power", "Power", 26),
     SLEEP("Sleep", "Sleep", 223),
     WAKE("Wake", "Wake", 224),
     HOME("Home", "Home", 3),
     BACK("Back", "Back", 4),
     MENU("Menu", "Menu", 82),
+    SETTINGS("Settings", "Settings", 176),
     PLAY_PAUSE("Play/Pause", "Play", 85),
     REWIND("Rewind", "<<", 89, repeatable = true),
     FAST_FORWARD("Fast forward", ">>", 90, repeatable = true),

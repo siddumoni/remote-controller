@@ -44,10 +44,10 @@ fun Dpad(onKey: (DpadKey) -> Unit, modifier: Modifier = Modifier) {
             repeat = false,
             onPress = { onKey(DpadKey.OK) },
             modifier = Modifier.size(96.dp),
-            containerColor = Indigo,
+            containerColor = com.siddu.remote.ui.theme.LocalAccent.current,
             elevation = 8.dp,
         ) {
-            Text("OK", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("OK", color = if (com.siddu.remote.ui.theme.LocalAccent.current == Indigo) Color.White else Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -29,6 +29,10 @@ import androidx.compose.ui.unit.dp
 import com.siddu.remote.R
 import com.siddu.remote.ir.profiles.IrProfile
 import com.siddu.remote.remote.RemoteCommand
+import com.siddu.remote.remote.TvBlock
+import com.siddu.remote.remote.TvItem
+import com.siddu.remote.remote.TvLayout
+import com.siddu.remote.ui.components.SwipePad
 import com.siddu.remote.remote.SendEvent
 import com.siddu.remote.remote.userMessage
 import com.siddu.remote.ui.HardwareInfo
@@ -50,6 +54,7 @@ import com.siddu.remote.ui.theme.PowerRed
 fun RemoteScreen(
     hardware: HardwareInfo,
     profile: IrProfile,
+    layout: TvLayout,
     event: SendEvent?,
     mode: RemoteMode,
     onModeChange: (RemoteMode) -> Unit,
@@ -72,51 +77,51 @@ fun RemoteScreen(
         StatusPanel(hardware, profile, event)
         Spacer(Modifier.height(22.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            RemoteKey(
-                command = RemoteCommand.POWER,
-                onKey = onKey,
-                modifier = Modifier.size(104.dp),
-                containerColor = PowerRed,
-                elevation = 10.dp,
-            ) { KeyIcon(R.drawable.ic_power, Color.White, 44.dp) }
-            VolumePill(onKey)
-        }
+        for (block in layout.blocks()) {
+            when (block) {
+                is TvBlock.PowerVolume -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (block.power && block.volume) Arrangement.SpaceBetween else Arrangement.Center,
+                    ) {
+                        if (block.power) {
+                            RemoteKey(
+                                command = RemoteCommand.POWER,
+                                onKey = onKey,
+                                modifier = Modifier.size(104.dp),
+                                containerColor = PowerRed,
+                                elevation = 10.dp,
+                            ) { KeyIcon(R.drawable.ic_power, Color.White, 44.dp) }
+                        }
+                        if (block.volume) VolumePill(onKey)
+                    }
+                    Spacer(Modifier.height(18.dp))
+                }
 
-        Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            PillKey(RemoteCommand.MENU, R.drawable.ic_menu, "Menu", onKey, Modifier.weight(1f))
-            PillKey(RemoteCommand.SETTINGS, R.drawable.ic_tune, "Settings", onKey, Modifier.weight(1f))
-            PillKey(RemoteCommand.SOURCE, R.drawable.ic_input, "Source", onKey, Modifier.weight(1f))
-        }
+                is TvBlock.Buttons -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        for (item in block.items) {
+                            val (command, icon) = tvButton(item)
+                            PillKey(command, icon, item.label, onKey, Modifier.weight(1f))
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
+                }
 
-        Spacer(Modifier.height(22.dp))
-        Dpad(onKey = { key ->
-            onKey(
-                when (key) {
-                    DpadKey.UP -> RemoteCommand.UP
-                    DpadKey.DOWN -> RemoteCommand.DOWN
-                    DpadKey.LEFT -> RemoteCommand.LEFT
-                    DpadKey.RIGHT -> RemoteCommand.RIGHT
-                    DpadKey.OK -> RemoteCommand.OK
-                },
-            )
-        })
+                TvBlock.Pad -> {
+                    Dpad(onKey = { onKey(it.toCommand()) })
+                    Spacer(Modifier.height(22.dp))
+                }
 
-        Spacer(Modifier.height(22.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            PillKey(RemoteCommand.BACK, R.drawable.ic_back, "Back", onKey, Modifier.weight(1f))
-            PillKey(RemoteCommand.PLAY_PAUSE, R.drawable.ic_play_pause, "Play/Pause", onKey, Modifier.weight(1f))
+                TvBlock.Swipe -> {
+                    SwipePad(onKey = { onKey(it.toCommand()) })
+                    Spacer(Modifier.height(22.dp))
+                }
+            }
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -239,4 +244,20 @@ private fun PillKey(
             Text(label, style = MaterialTheme.typography.labelLarge, color = Ink, maxLines = 1)
         }
     }
+}
+
+private fun DpadKey.toCommand(): RemoteCommand = when (this) {
+    DpadKey.UP -> RemoteCommand.UP
+    DpadKey.DOWN -> RemoteCommand.DOWN
+    DpadKey.LEFT -> RemoteCommand.LEFT
+    DpadKey.RIGHT -> RemoteCommand.RIGHT
+    DpadKey.OK -> RemoteCommand.OK
+}
+
+private fun tvButton(item: TvItem): Pair<RemoteCommand, Int> = when (item) {
+    TvItem.MENU -> RemoteCommand.MENU to R.drawable.ic_menu
+    TvItem.SETTINGS -> RemoteCommand.SETTINGS to R.drawable.ic_tune
+    TvItem.SOURCE -> RemoteCommand.SOURCE to R.drawable.ic_input
+    TvItem.BACK -> RemoteCommand.BACK to R.drawable.ic_back
+    else -> RemoteCommand.PLAY_PAUSE to R.drawable.ic_play_pause
 }

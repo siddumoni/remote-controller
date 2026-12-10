@@ -61,6 +61,10 @@ sealed interface ShellOutcome {
 /** Runs one shell command on the Fire TV. Blocking: never call from the main thread. */
 interface FireShell {
     fun run(endpoint: FireEndpoint, command: String): ShellOutcome
+
+    /** Fire-and-forget over a persistent shell: returns as soon as the command is handed to the TV. */
+    fun send(endpoint: FireEndpoint, command: String): ShellOutcome = run(endpoint, command)
+
     fun close()
 }
 

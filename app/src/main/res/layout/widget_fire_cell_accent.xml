@@ -5,10 +5,10 @@
     android:layout_height="match_parent"
     android:layout_margin="3dp"
     android:layout_weight="1"
-    android:background="@drawable/widget_btn_accent"
+    android:background="@drawable/widget_fire_btn_accent"
     android:gravity="center"
     android:maxLines="1"
     android:padding="2dp"
-    android:textColor="#FFFFFFFF"
+    android:textColor="#FF1B1C22"
     android:textSize="18sp"
     android:textStyle="bold" />
