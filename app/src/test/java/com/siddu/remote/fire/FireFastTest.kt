@@ -45,11 +45,17 @@ class FireFastTest {
     @Test
     fun `builds a chained sendevent press and release`() {
         val profile = FireFast.pick(FireFast.parseDevices(sample))!!
-        assertEquals(
-            "sendevent /dev/input/event3 1 103 1;sendevent /dev/input/event3 0 0 0;" +
-                "sendevent /dev/input/event3 1 103 0;sendevent /dev/input/event3 0 0 0",
-            profile.commandFor(FireButton.UP),
+        val up = profile.commandFor(FireButton.UP)!!
+        assertTrue(
+            up.contains(
+                "sendevent /dev/input/event3 1 103 1;sendevent /dev/input/event3 0 0 0;" +
+                    "sendevent /dev/input/event3 1 103 0;sendevent /dev/input/event3 0 0 0",
+            ),
         )
+        // If the node vanished or was renumbered, the same command falls back to the normal key press.
+        assertTrue(up.startsWith("if [ -c /dev/input/event3 ]"))
+        assertTrue(up.contains("/sys/class/input/event3/device/name"))
+        assertTrue(up.endsWith("else input keyevent 19; fi"))
         assertTrue(profile.commandFor(FireButton.OK)!!.contains(" 1 353 1"))
         assertNull(profile.commandFor(FireButton.MUTE))
         assertNull(profile.commandFor(FireButton.SLEEP))
@@ -79,7 +85,7 @@ class FireFastTest {
         assertNotNull(settings.fast())
 
         c.press(FireButton.UP)
-        assertTrue(shell.commands.last().startsWith("sendevent /dev/input/event3 1 103 1"))
+        assertTrue(shell.commands.any { it.contains("sendevent /dev/input/event3 1 103 1") })
         c.press(FireButton.MUTE)
         assertEquals("input keyevent 164", shell.commands.last())
 
@@ -96,5 +102,20 @@ class FireFastTest {
         FireController(shell, settings, Executor { it.run() }).enableFast { result = it }
         assertTrue(result is FireResult.Failed)
         assertNull(settings.fast())
+    }
+
+    @Test
+    fun `the remembered device is found again after its node number changes`() {
+        val old = FireFast.pick(FireFast.parseDevices(sample))!!
+        val renumbered = FireFast.parseDevices(sample.replace("event3", "event7"))
+        val refreshed = FireFast.refresh(renumbered, old)
+        assertEquals("/dev/input/event7", refreshed?.devicePath)
+        assertNull(FireFast.refresh(FireFast.parseDevices("add device 1: /dev/input/event1\n  name: \"x\"\n  KEY (0001): 0074"), old))
+    }
+
+    @Test
+    fun `power maps to the linux power key`() {
+        val profile = FireFastProfile("/dev/input/event3", setOf(103, 108, 105, 106, 116), "Remote")
+        assertTrue(profile.commandFor(FireButton.POWER)!!.contains(" 1 116 1"))
     }
 }

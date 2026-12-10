@@ -167,4 +167,13 @@ class FireLayoutTest {
         assertFalse(FireApps.isValidPackage("com..x"))
         assertFalse(FireApps.isValidPackage("1com.x"))
     }
+
+    @Test
+    fun `power is on by default and old layouts gain it`() {
+        assertTrue("BUTTON:POWER" in default.visible.map { it.id })
+        val old = "PAD\tpad\t1\t\nBUTTON\tHOME\t1\t\nBUTTON\tBACK\t0\t"
+        val migrated = FireLayout.deserialize(old)
+        assertEquals(listOf("PAD:pad", "BUTTON:POWER", "BUTTON:HOME", "BUTTON:BACK"), migrated.entries.map { it.id })
+        assertTrue(migrated.entries[1].enabled)
+    }
 }

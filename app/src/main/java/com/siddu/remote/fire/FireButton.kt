@@ -10,6 +10,7 @@ enum class FireButton(
     val keyCode: Int,
     val repeatable: Boolean = false,
 ) {
+    POWER("Power", "Power", 26),
     SLEEP("Sleep", "Sleep", 223),
     WAKE("Wake", "Wake", 224),
     HOME("Home", "Home", 3),

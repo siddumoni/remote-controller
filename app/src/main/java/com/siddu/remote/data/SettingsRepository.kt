@@ -13,6 +13,9 @@ interface SettingsRepository {
     fun setSelectedProfileId(id: String)
     fun overrideFor(profileId: String, command: RemoteCommand): IrCode?
     fun setOverride(profileId: String, command: RemoteCommand, code: IrCode?)
+
+    fun tvLayout(): com.siddu.remote.remote.TvLayout
+    fun setTvLayout(layout: com.siddu.remote.remote.TvLayout)
 }
 
 /** SharedPreferences-backed implementation; a tiny file, no extra dependency, safe to read from a receiver. */
@@ -39,9 +42,17 @@ class SharedPrefsSettingsRepository(context: Context) : SettingsRepository {
 
     private fun overrideKey(profileId: String, command: RemoteCommand) = "override.$profileId.${command.name}"
 
+    override fun tvLayout(): com.siddu.remote.remote.TvLayout =
+        com.siddu.remote.remote.TvLayout.deserialize(prefs.getString(KEY_TV_LAYOUT, null))
+
+    override fun setTvLayout(layout: com.siddu.remote.remote.TvLayout) {
+        prefs.edit().putString(KEY_TV_LAYOUT, layout.serialize()).apply()
+    }
+
     companion object {
         const val PREFS_NAME = "siddu_remote_settings"
         private const val KEY_PROFILE = "profile"
+        private const val KEY_TV_LAYOUT = "tv_layout"
     }
 }
 
@@ -62,5 +73,14 @@ class InMemorySettingsRepository : SettingsRepository {
     override fun setOverride(profileId: String, command: RemoteCommand, code: IrCode?) {
         val key = "$profileId.${command.name}"
         if (code == null) overrides.remove(key) else overrides[key] = code
+    }
+
+    @Volatile
+    private var tv: com.siddu.remote.remote.TvLayout = com.siddu.remote.remote.TvLayout.DEFAULT
+
+    override fun tvLayout(): com.siddu.remote.remote.TvLayout = tv
+
+    override fun setTvLayout(layout: com.siddu.remote.remote.TvLayout) {
+        tv = layout
     }
 }

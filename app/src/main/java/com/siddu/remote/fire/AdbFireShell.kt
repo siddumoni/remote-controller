@@ -31,28 +31,8 @@ class AdbFireShell(context: Context) : FireShell {
      * waiting for the result. `input` is slow to start on a Fire Stick (~0.3-1 s), so commands run in the
      * background there and overlap instead of queueing behind each other.
      */
-    override fun send(endpoint: FireEndpoint, command: String): ShellOutcome = synchronized(lock) {
-        try {
-            write(endpoint, command)
-        } catch (e: UnreachableException) {
-            reset()
-            ShellOutcome.Error(FireResult.Unreachable(endpoint.toString(), e.message.orEmpty()))
-        } catch (e: IOException) {
-            reset()
-            try {
-                write(endpoint, command)
-            } catch (e2: UnreachableException) {
-                reset()
-                ShellOutcome.Error(FireResult.Unreachable(endpoint.toString(), e2.message.orEmpty()))
-            } catch (e2: Exception) {
-                reset()
-                ShellOutcome.Error(FireResult.Failed(describe(e2)))
-            }
-        } catch (e: Exception) {
-            reset()
-            ShellOutcome.Error(FireResult.Failed(describe(e)))
-        }
-    }
+    override fun send(endpoint: FireEndpoint, command: String): ShellOutcome =
+        synchronized(lock) { execute(endpoint) { write(endpoint, command) } }
 
     private fun write(endpoint: FireEndpoint, command: String): ShellOutcome {
         val shell = stream ?: openStream(connection(endpoint))
@@ -75,30 +55,40 @@ class AdbFireShell(context: Context) : FireShell {
         return opened
     }
 
-    override fun run(endpoint: FireEndpoint, command: String): ShellOutcome = synchronized(lock) {
-        try {
-            attempt(endpoint, command)
-        } catch (e: UnreachableException) {
-            reset()
-            ShellOutcome.Error(FireResult.Unreachable(endpoint.toString(), e.message.orEmpty()))
-        } catch (e: IOException) {
-            // A cached connection can go stale (TV slept, Wi-Fi changed): reconnect once.
-            reset()
-            retry(endpoint, command)
-        } catch (e: Exception) {
-            reset()
-            ShellOutcome.Error(FireResult.Failed(describe(e)))
-        }
-    }
+    override fun run(endpoint: FireEndpoint, command: String): ShellOutcome =
+        synchronized(lock) { execute(endpoint) { attempt(endpoint, command) } }
 
-    private fun retry(endpoint: FireEndpoint, command: String): ShellOutcome = try {
-        attempt(endpoint, command)
-    } catch (e: UnreachableException) {
-        reset()
-        ShellOutcome.Error(FireResult.Unreachable(endpoint.toString(), e.message.orEmpty()))
-    } catch (e: Exception) {
-        reset()
-        ShellOutcome.Error(FireResult.Failed(describe(e)))
+    /**
+     * Runs [block], rebuilding the connection after a dropped one. adbd on a Fire Stick often closes a
+     * connection (EOFException) after the TV slept or ADB was busy, and a reconnect made right away is
+     * refused the same way, so retries back off (0.4 s, then 1.2 s) and every attempt starts from a fully
+     * closed connection. Only a reachable-but-unresponsive TV ends up as a failure.
+     */
+    private fun execute(endpoint: FireEndpoint, block: () -> ShellOutcome): ShellOutcome {
+        var last: IOException? = null
+        for (attemptNumber in 0 until RETRY_DELAYS_MS.size + 1) {
+            if (attemptNumber > 0) {
+                try {
+                    Thread.sleep(RETRY_DELAYS_MS[attemptNumber - 1])
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+            try {
+                return block()
+            } catch (e: UnreachableException) {
+                reset()
+                return ShellOutcome.Error(FireResult.Unreachable(endpoint.toString(), e.message.orEmpty()))
+            } catch (e: IOException) {
+                reset()
+                last = e
+            } catch (e: Exception) {
+                reset()
+                return ShellOutcome.Error(FireResult.Failed(describe(e)))
+            }
+        }
+        return ShellOutcome.Error(FireResult.Failed(describe(last ?: IOException("connection failed"))))
     }
 
     private fun attempt(endpoint: FireEndpoint, command: String): ShellOutcome {
@@ -162,7 +152,11 @@ class AdbFireShell(context: Context) : FireShell {
         connectedTo = null
     }
 
-    private fun describe(e: Exception): String = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+    private fun describe(e: Exception): String = when {
+        e is java.io.EOFException ->
+            "The Fire TV closed the connection. Wake it, then try again; if it keeps happening, turn ADB debugging off and on once."
+        else -> e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+    }
 
     override fun close() = synchronized(lock) { reset() }
 
@@ -170,5 +164,6 @@ class AdbFireShell(context: Context) : FireShell {
 
     private companion object {
         const val CONNECT_TIMEOUT_MS = 3_000
+        val RETRY_DELAYS_MS = longArrayOf(400, 1_200)
     }
 }

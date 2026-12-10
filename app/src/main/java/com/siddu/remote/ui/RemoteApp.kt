@@ -16,10 +16,12 @@ import com.siddu.remote.ui.screens.FireCustomizeScreen
 import com.siddu.remote.ui.screens.FireScreen
 import com.siddu.remote.ui.screens.FireSetupScreen
 import com.siddu.remote.ui.screens.IrTestScreen
+import androidx.compose.foundation.layout.fillMaxSize
 import com.siddu.remote.ui.screens.RemoteScreen
 import com.siddu.remote.ui.screens.SettingsScreen
+import com.siddu.remote.ui.screens.TvCustomizeScreen
 
-enum class Screen { Remote, Settings, IrTest, FireSetup, FireCustomize, FireApps }
+enum class Screen { Remote, Settings, IrTest, TvCustomize, FireSetup, FireCustomize, FireApps }
 
 @Composable
 fun RemoteApp(
@@ -39,11 +41,13 @@ fun RemoteApp(
     val fireEvent by fireViewModel.lastEvent.collectAsStateWithLifecycle()
     val fireMessage by fireViewModel.message.collectAsStateWithLifecycle()
     val fireFast by fireViewModel.fastOn.collectAsStateWithLifecycle()
+    val tvLayout by viewModel.tvLayout.collectAsStateWithLifecycle()
+    val keyboardShown by fireViewModel.keyboardShown.collectAsStateWithLifecycle()
     val fireApps by fireViewModel.apps.collectAsStateWithLifecycle()
 
     BackHandler(enabled = screen != Screen.Remote) {
         screen = when (screen) {
-            Screen.IrTest -> Screen.Settings
+            Screen.IrTest, Screen.TvCustomize -> Screen.Settings
             Screen.FireCustomize -> Screen.FireSetup
             Screen.FireApps -> Screen.FireCustomize
             else -> Screen.Remote
@@ -52,27 +56,55 @@ fun RemoteApp(
 
     Crossfade(targetState = screen, animationSpec = tween(180), label = "screen") { current ->
         when (current) {
-            Screen.Remote -> when (mode) {
-                RemoteMode.TV -> RemoteScreen(
-                    hardware = hardware,
-                    profile = profile,
-                    event = event,
-                    mode = mode,
-                    onModeChange = { mode = it },
-                    onKey = viewModel::press,
-                    onOpenSettings = { screen = Screen.Settings },
-                )
-
-                RemoteMode.FIRE -> com.siddu.remote.ui.theme.FireTheme { FireScreen(
-                    layout = fireLayout,
-                    endpoint = fireEndpoint,
-                    event = fireEvent,
-                    mode = mode,
-                    onModeChange = { mode = it },
-                    onPress = fireViewModel::press,
-                    onLaunch = fireViewModel::launch,
-                    onOpenSetup = { screen = Screen.FireSetup },
-                ) }
+            Screen.Remote -> {
+                // Swipe left for the Fire TV remote, right for the Sharp TV remote.
+                val pager = androidx.compose.foundation.pager.rememberPagerState(
+                    initialPage = if (mode == RemoteMode.FIRE) 1 else 0,
+                ) { 2 }
+                androidx.compose.runtime.LaunchedEffect(mode) {
+                    val target = if (mode == RemoteMode.FIRE) 1 else 0
+                    if (pager.currentPage != target) pager.animateScrollToPage(target)
+                }
+                androidx.compose.runtime.LaunchedEffect(pager) {
+                    androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect {
+                        mode = if (it == 1) RemoteMode.FIRE else RemoteMode.TV
+                    }
+                }
+                androidx.compose.foundation.pager.HorizontalPager(
+                    state = pager,
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                ) { page ->
+                    if (page == 0) {
+                        RemoteScreen(
+                            hardware = hardware,
+                            profile = profile,
+                            layout = tvLayout,
+                            event = event,
+                            mode = mode,
+                            onModeChange = { mode = it },
+                            onKey = viewModel::press,
+                            onOpenSettings = { screen = Screen.Settings },
+                        )
+                    } else {
+                        com.siddu.remote.ui.theme.FireTheme {
+                            FireScreen(
+                                layout = fireLayout,
+                                endpoint = fireEndpoint,
+                                event = fireEvent,
+                                mode = mode,
+                                onModeChange = { mode = it },
+                                onPress = fireViewModel::press,
+                                onLaunch = fireViewModel::launch,
+                                onOpenSetup = { screen = Screen.FireSetup },
+                                keyboardShown = keyboardShown,
+                                onPollKeyboard = fireViewModel::pollKeyboard,
+                                onTextChange = fireViewModel::onTextChanged,
+                                onEnter = fireViewModel::enter,
+                                onTypingReset = fireViewModel::typingReset,
+                            )
+                        }
+                    }
+                }
             }
 
             Screen.Settings -> SettingsScreen(
@@ -82,6 +114,7 @@ fun RemoteApp(
                 onSelectProfile = viewModel::selectProfile,
                 onOpenCalibration = { screen = Screen.IrTest },
                 onOpenFireSetup = { screen = Screen.FireSetup },
+                onOpenTvCustomize = { screen = Screen.TvCustomize },
                 onBack = { screen = Screen.Remote },
             )
 
@@ -100,6 +133,14 @@ fun RemoteApp(
                 onStopScan = viewModel::stopScan,
                 onSave = viewModel::saveOverride,
                 onClear = viewModel::clearOverride,
+            )
+
+            Screen.TvCustomize -> TvCustomizeScreen(
+                layout = tvLayout,
+                onToggle = viewModel::toggleTv,
+                onMove = viewModel::moveTv,
+                onReset = viewModel::resetTv,
+                onBack = { screen = Screen.Settings },
             )
 
             Screen.FireSetup -> com.siddu.remote.ui.theme.FireTheme { FireSetupScreen(

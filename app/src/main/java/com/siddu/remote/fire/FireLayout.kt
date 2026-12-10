@@ -65,6 +65,7 @@ data class FireLayout(val entries: List<FireEntry>) {
             buildList {
                 add(FireEntry(FireEntryKind.PAD, PAD_KEY))
                 add(FireEntry(FireEntryKind.SWIPE, SWIPE_KEY, enabled = false))
+                add(FireEntry(FireEntryKind.BUTTON, FireButton.POWER.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.HOME.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.BACK.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.SETTINGS.name))
@@ -84,7 +85,14 @@ data class FireLayout(val entries: List<FireEntry>) {
         fun deserialize(text: String?): FireLayout {
             if (text.isNullOrBlank()) return DEFAULT
             val parsed = text.split('\n').mapNotNull { parseLine(it) }.distinctBy { it.id }
-            return if (parsed.isEmpty()) DEFAULT else FireLayout(parsed)
+            if (parsed.isEmpty()) return DEFAULT
+            // Layouts saved before the Power key existed gain it in front of the other keys.
+            val power = FireEntry(FireEntryKind.BUTTON, FireButton.POWER.name)
+            if (parsed.none { it.id == power.id }) {
+                val at = parsed.indexOfFirst { it.kind == FireEntryKind.BUTTON }.let { if (it < 0) parsed.size else it }
+                return FireLayout(parsed.toMutableList().apply { add(at, power) })
+            }
+            return FireLayout(parsed)
         }
 
         private fun parseLine(line: String): FireEntry? {

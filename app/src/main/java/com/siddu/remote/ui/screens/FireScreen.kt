@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,8 @@ import com.siddu.remote.fire.userMessage
 import com.siddu.remote.ui.components.Dpad
 import com.siddu.remote.ui.components.DpadKey
 import com.siddu.remote.ui.components.KeySurface
+import com.siddu.remote.ui.FireIcons
+import com.siddu.remote.ui.components.KeyIcon
 import com.siddu.remote.ui.components.ModeSwitch
 import com.siddu.remote.ui.components.SwipePad
 import com.siddu.remote.ui.components.RemoteHeader
@@ -60,7 +63,20 @@ fun FireScreen(
     onPress: (FireButton) -> Unit,
     onLaunch: (packageName: String, label: String) -> Unit,
     onOpenSetup: () -> Unit,
+    keyboardShown: Boolean,
+    onPollKeyboard: () -> Unit,
+    onTextChange: (String) -> Unit,
+    onEnter: () -> Unit,
+    onTypingReset: () -> Unit,
 ) {
+    if (endpoint.isNotEmpty()) {
+        androidx.compose.runtime.LaunchedEffect(endpoint) {
+            while (true) {
+                onPollKeyboard()
+                kotlinx.coroutines.delay(2_000)
+            }
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -75,7 +91,9 @@ fun FireScreen(
         ModeSwitch(mode, onModeChange)
         Spacer(Modifier.height(14.dp))
         FireStatusPanel(endpoint, event)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(12.dp))
+        TypingField(keyboardShown, onTextChange, onEnter, onTypingReset)
+        Spacer(Modifier.height(18.dp))
 
         val blocks = FireGrid.blocks(layout)
         if (blocks.isEmpty()) {
@@ -153,12 +171,17 @@ private fun FireKeyCell(
         containerColor = container,
         elevation = 4.dp,
     ) {
-        Text(
-            cell.label,
-            style = MaterialTheme.typography.labelLarge,
-            color = content,
-            maxLines = 1,
-        )
+        val icon = (action as? FireCellAction.Key)?.button?.let { FireIcons.forButton(it) }
+        if (icon != null) {
+            KeyIcon(icon, content, 26.dp)
+        } else {
+            Text(
+                cell.label,
+                style = MaterialTheme.typography.labelLarge,
+                color = content,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -199,4 +222,47 @@ private fun FireStatusPanel(endpoint: String, event: FireEvent?) {
             )
         }
     }
+}
+
+/** Phone keyboard for the TV's text boxes. Opens by itself when the Fire TV reports its keyboard is up. */
+@Composable
+private fun TypingField(
+    shown: Boolean,
+    onChange: (String) -> Unit,
+    onEnter: () -> Unit,
+    onReset: () -> Unit,
+) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    androidx.compose.runtime.LaunchedEffect(shown) {
+        text = ""
+        onReset()
+        if (shown) {
+            focus.requestFocus()
+            keyboard?.show()
+        } else {
+            focusManager.clearFocus()
+        }
+    }
+    androidx.compose.material3.OutlinedTextField(
+        value = text,
+        onValueChange = { raw ->
+            val clean = raw.filter { it in ' '..'~' && it != '%' }
+            text = clean
+            onChange(clean)
+        },
+        label = { Text("Type on TV") },
+        placeholder = { Text("Opens by itself when the TV asks for text") },
+        singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+        ),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onEnter() }, onDone = { onEnter() }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focus),
+    )
 }

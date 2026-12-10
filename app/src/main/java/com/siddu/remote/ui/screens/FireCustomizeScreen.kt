@@ -118,7 +118,7 @@ private fun EntryRow(
 }
 
 @Composable
-private fun ArrowButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun ArrowButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(44.dp)

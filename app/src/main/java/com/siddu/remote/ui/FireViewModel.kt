@@ -105,6 +105,36 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
         _message.value = "Fast mode off"
     }
 
+    // --- Typing on the TV -------------------------------------------------------------------
+
+    private val _keyboard = MutableStateFlow(false)
+    val keyboardShown: StateFlow<Boolean> = _keyboard.asStateFlow()
+    private var typed = ""
+    private var typingJob: kotlinx.coroutines.Job? = null
+
+    fun pollKeyboard() {
+        if (_endpoint.value.isEmpty()) return
+        controller.keyboardShown { shown -> if (shown != null) _keyboard.value = shown }
+    }
+
+    fun onTextChanged(current: String) {
+        typingJob?.cancel()
+        typingJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(250)
+            val diff = com.siddu.remote.fire.FireText.diff(typed, current)
+            typed = current
+            if (diff.backspaces > 0) controller.backspace(diff.backspaces)
+            if (diff.text.isNotEmpty()) controller.typeText(diff.text)
+        }
+    }
+
+    fun typingReset() {
+        typingJob?.cancel()
+        typed = ""
+    }
+
+    fun enter() = controller.enter()
+
     // --- Layout customization ---------------------------------------------------------------
 
     fun toggle(id: String) = edit { it.toggled(id) }

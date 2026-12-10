@@ -59,10 +59,27 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     val lastEvent: StateFlow<SendEvent?> = controller.events
 
+    private val _tvLayout = MutableStateFlow(com.siddu.remote.remote.TvLayout.DEFAULT)
+    val tvLayout: StateFlow<com.siddu.remote.remote.TvLayout> = _tvLayout.asStateFlow()
+
+    fun toggleTv(item: com.siddu.remote.remote.TvItem) = editTv { it.toggled(item) }
+
+    fun moveTv(item: com.siddu.remote.remote.TvItem, delta: Int) = editTv { it.moved(item, delta) }
+
+    fun resetTv() = editTv { com.siddu.remote.remote.TvLayout.DEFAULT }
+
+    private fun editTv(transform: (com.siddu.remote.remote.TvLayout) -> com.siddu.remote.remote.TvLayout) {
+        val updated = transform(_tvLayout.value)
+        if (updated == _tvLayout.value) return
+        _tvLayout.value = updated
+        viewModelScope.launch(Dispatchers.IO) { settings.setTvLayout(updated) }
+    }
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             _hardware.value = HardwareInfo(graph.transmitter.hasHardware, graph.transmitter.carrierRanges())
             _profile.value = registry.profile(settings.selectedProfileId())
+            _tvLayout.value = settings.tvLayout()
             loadCalibration(_calibration.value.command)
         }
     }

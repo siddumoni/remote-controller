@@ -52,6 +52,7 @@ fun SettingsScreen(
     onSelectProfile: (IrProfile) -> Unit,
     onOpenCalibration: () -> Unit,
     onOpenFireSetup: () -> Unit,
+    onOpenTvCustomize: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
@@ -107,6 +108,17 @@ fun SettingsScreen(
             )
             Button(onClick = onOpenCalibration, modifier = Modifier.fillMaxWidth()) {
                 Text("Open IR test")
+            }
+        }
+
+        SectionCard("Sharp TV buttons") {
+            Text(
+                "Choose which buttons the Sharp TV remote shows, and their order.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+            )
+            Button(onClick = onOpenTvCustomize, modifier = Modifier.fillMaxWidth()) {
+                Text("Customize Sharp TV buttons")
             }
         }
 
