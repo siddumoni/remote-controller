@@ -97,9 +97,9 @@ object FireLightning {
  * HTTPS client for the Fire TV API. The TV uses a self-signed certificate, so certificates are not
  * checked for these connections; the connection only ever goes to the Fire TV address the user chose.
  */
+@SuppressLint("TrustAllX509TrustManager", "CustomX509TrustManager")
 class HttpLightningApi : LightningApi {
 
-    @SuppressLint("TrustAllX509TrustManager", "CustomX509TrustManager")
     private val factory: SSLSocketFactory by lazy {
         val trustAll = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = Unit
