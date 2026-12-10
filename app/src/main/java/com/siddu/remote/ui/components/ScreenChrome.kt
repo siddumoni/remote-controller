@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
@@ -87,7 +88,7 @@ fun ModeSwitch(progress: () -> Float, onModeChange: (RemoteMode) -> Unit, modifi
         val segment = maxWidth / 2
         Box(
             Modifier
-                .offset { IntOffset((segment.roundToPx() * progress().coerceIn(0f, 1f)), 0) }
+                .offset { IntOffset((segment.roundToPx() * progress().coerceIn(0f, 1f)).toInt(), 0) }
                 .width(segment)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(20.dp))
