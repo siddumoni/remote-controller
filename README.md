@@ -155,3 +155,6 @@ Fire TV control and the new widgets are unit/instrumentation-tested with mocks o
 - **Settings** replaces Menu by default (opens Fire TV settings; Menu is still available in Customize). Volume, Mute, Rewind and Fast-forward are off by default; the Netflix hotkey was removed.
 - YouTube and Hotstar hotkeys use red and navy fills with plain text labels (no logos).
 - The saved layout was reset once so the new defaults apply.
+
+### Fire TV pairing (no ADB)
+Like the Amazon Fire TV app, the phone can pair with the Fire TV using a 4-digit PIN shown on the TV (Settings → Fire TV remote → Find my Fire TV → Show PIN → Pair). Navigation, Home, Back, Menu, Play/Pause, Rewind/Fast-forward and app launches then use the Fire TV's own remote service over HTTPS on your Wi-Fi. It is an unofficial, reverse-engineered protocol; the TV's certificate is self-signed, so certificates are not checked for connections to your Fire TV. Power, Volume, Mute, Sleep, Wake, Settings and typing still need the optional ADB setup.

@@ -48,12 +48,15 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _fast = MutableStateFlow(false)
     val fastOn: StateFlow<Boolean> = _fast.asStateFlow()
+    private val _paired = MutableStateFlow(false)
+    val paired: StateFlow<Boolean> = _paired.asStateFlow()
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
             _layout.value = settings.layout()
             _endpoint.value = settings.endpoint().orEmpty()
             _fast.value = controller.isFastOn()
+            _paired.value = controller.isPaired()
         }
     }
 
@@ -105,12 +108,66 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
         _message.value = "Fast mode off"
     }
 
+    // --- Pairing like the Fire TV app ---------------------------------------------------------
+
+    private val _found = MutableStateFlow<List<String>>(emptyList())
+    val found: StateFlow<List<String>> = _found.asStateFlow()
+    private val _scanning = MutableStateFlow(false)
+    val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
+
+    fun scanForFireTv() {
+        if (_scanning.value) return
+        _scanning.value = true
+        _message.value = "Looking for Fire TVs on your Wi-Fi..."
+        viewModelScope.launch(Dispatchers.IO) {
+            val hosts = com.siddu.remote.fire.FireDiscovery.scan()
+            _found.value = hosts
+            _scanning.value = false
+            _message.value = when {
+                hosts.isEmpty() -> "No Fire TV found. Is the phone on the same Wi-Fi and the TV awake? You can type the IP address instead."
+                hosts.size == 1 -> "Found a Fire TV at ${hosts[0]}"
+                else -> "Found ${hosts.size} devices. Choose your Fire TV."
+            }
+            if (hosts.size == 1 && _endpoint.value.isEmpty()) chooseHost(hosts[0])
+        }
+    }
+
+    fun chooseHost(host: String) {
+        val parsed = FireEndpoint.parse(host) ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            settings.setEndpoint(parsed.toString())
+            _endpoint.value = parsed.toString()
+        }
+    }
+
+    fun showPin() {
+        _message.value = "Asking the Fire TV to show a PIN..."
+        viewModelScope.launch(Dispatchers.IO) { controller.showPin { _message.value = it.userMessage() } }
+    }
+
+    fun pair(pin: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            controller.pair(pin.trim()) { result ->
+                _paired.value = controller.isPaired()
+                _message.value = result.userMessage()
+            }
+        }
+    }
+
+    fun unpair() {
+        controller.unpair()
+        _paired.value = false
+        _message.value = "Unpaired. Buttons will use ADB until you pair again."
+    }
+
     // --- Typing on the TV -------------------------------------------------------------------
 
     private val _keyboard = MutableStateFlow(false)
     val keyboardShown: StateFlow<Boolean> = _keyboard.asStateFlow()
     private var typed = ""
     private var typingJob: kotlinx.coroutines.Job? = null
+
+    fun warmUp() = controller.warmUp()
 
     fun pollKeyboard() {
         if (_endpoint.value.isEmpty()) return

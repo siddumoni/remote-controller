@@ -67,11 +67,19 @@ fun FireScreen(
     onOpenSetup: () -> Unit,
     keyboardShown: Boolean,
     onPollKeyboard: () -> Unit,
+    paired: Boolean,
+    onWarmUp: () -> Unit,
     onTextChange: (String) -> Unit,
     onEnter: () -> Unit,
     onTypingReset: () -> Unit,
 ) {
     if (endpoint.isNotEmpty()) {
+        androidx.compose.runtime.LaunchedEffect(endpoint, paired) {
+            while (true) {
+                onWarmUp()
+                kotlinx.coroutines.delay(12_000)
+            }
+        }
         androidx.compose.runtime.LaunchedEffect(endpoint) {
             while (true) {
                 onPollKeyboard()
@@ -92,7 +100,7 @@ fun FireScreen(
         Spacer(Modifier.height(8.dp))
         ModeSwitch(mode, onModeChange)
         Spacer(Modifier.height(14.dp))
-        FireStatusPanel(endpoint, event)
+        FireStatusPanel(endpoint, event, paired)
         Spacer(Modifier.height(12.dp))
         TypingField(keyboardShown, onTextChange, onEnter, onTypingReset)
         Spacer(Modifier.height(18.dp))
@@ -196,7 +204,7 @@ private fun DpadKey.toFireButton(): FireButton = when (this) {
 }
 
 @Composable
-private fun FireStatusPanel(endpoint: String, event: FireEvent?) {
+private fun FireStatusPanel(endpoint: String, event: FireEvent?, paired: Boolean) {
     val result = event?.result
     val statusText = result?.userMessage()?.ifEmpty { null }
         ?: if (endpoint.isEmpty()) "Open Setup and enter your Fire TV's IP address" else "Ready"
@@ -213,6 +221,12 @@ private fun FireStatusPanel(endpoint: String, event: FireEvent?) {
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             StatusRow("Fire TV", endpoint.ifEmpty { "Not set up" }, Ink)
+            Spacer(Modifier.height(6.dp))
+            StatusRow(
+                "Link",
+                if (paired) "Fast (paired like the Fire TV app)" else "ADB (slower). Pair in Setup for instant keys",
+                if (paired) Positive else Caution,
+            )
             Spacer(Modifier.height(6.dp))
             StatusRow("Status", statusText, statusColor)
             Spacer(Modifier.height(10.dp))
