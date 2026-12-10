@@ -20,8 +20,16 @@ class FireController(
     private val settings: FireSettings,
     private val executor: Executor,
     private val lightning: LightningApi = LightningApi.None,
+    lightningExecutor: Executor = executor,
 ) {
-    private val pending = AtomicInteger(0)
+    /** One serial queue. Official-API keys and ADB work use separate lanes so slow ADB never delays a key press. */
+    private class Lane(val executor: Executor) {
+        val pending = AtomicInteger(0)
+    }
+
+    private val adbLane = Lane(executor)
+    private val lightningLane = Lane(lightningExecutor)
+    @Volatile private var lastAdbFailure = 0L
     @Volatile private var lastFastCheck = 0L
     private val lock = Any()
     private var seq = 0L
@@ -30,15 +38,20 @@ class FireController(
     val events: StateFlow<FireEvent?> = _events.asStateFlow()
 
     fun press(button: FireButton, onResult: (FireResult) -> Unit = {}) {
-        if (button.repeatable && pending.get() >= MAX_QUEUED_REPEATS) {
+        val lane = if (viaLightning(button)) lightningLane else adbLane
+        if (button.repeatable && lane.pending.get() >= MAX_QUEUED_REPEATS) {
             safeCall(onResult, FireResult.Dropped)
             return
         }
-        submit(onResult) { endpoint -> sendKey(endpoint, button) }
+        submit(onResult, lane) { endpoint -> sendKey(endpoint, button) }
     }
 
+    private fun viaLightning(button: FireButton): Boolean =
+        settings.token() != null && FireLightning.commandFor(button) != null
+
     fun launch(packageName: String, label: String, onResult: (FireResult) -> Unit = {}) {
-        submit(onResult) { endpoint -> launchApp(endpoint, packageName, label) }
+        val lane = if (settings.token() != null) lightningLane else adbLane
+        submit(onResult, lane) { endpoint -> launchApp(endpoint, packageName, label) }
     }
 
     /** Runs a harmless command to prove the connection (and ADB authorization) works. */
@@ -102,13 +115,14 @@ class FireController(
      */
     fun keyboardShown(onResult: (Boolean?) -> Unit) {
         val endpoint = FireEndpoint.parse(settings.endpoint())
-        if (endpoint == null || pending.get() > 0) {
+        val adbDown = System.currentTimeMillis() - lastAdbFailure < ADB_RETRY_MS
+        if (endpoint == null || adbDown || adbLane.pending.get() > 0) {
             safeBool(onResult, null)
             return
         }
-        pending.incrementAndGet()
+        adbLane.pending.incrementAndGet()
         try {
-            executor.execute {
+            adbLane.executor.execute {
                 val answer: Boolean? = try {
                     when (val outcome = shell.run(endpoint, "dumpsys input_method | grep -iE 'mInputShown|InputViewShown'")) {
                         is ShellOutcome.Ok -> outcome.output.let { out ->
@@ -118,17 +132,20 @@ class FireController(
                                 else -> null
                             }
                         }
-                        is ShellOutcome.Error -> null
+                        is ShellOutcome.Error -> {
+                            if (outcome.result is FireResult.Unreachable) lastAdbFailure = System.currentTimeMillis()
+                            null
+                        }
                     }
                 } catch (_: Throwable) {
                     null
                 } finally {
-                    pending.decrementAndGet()
+                    adbLane.pending.decrementAndGet()
                 }
                 safeBool(onResult, answer)
             }
         } catch (_: RejectedExecutionException) {
-            pending.decrementAndGet()
+            adbLane.pending.decrementAndGet()
             safeBool(onResult, null)
         }
     }
@@ -147,7 +164,7 @@ class FireController(
 
     /** Lists every package installed on the Fire TV. [onResult] is always called once. */
     fun listApps(onResult: (AppListResult) -> Unit) {
-        pending.incrementAndGet()
+        adbLane.pending.incrementAndGet()
         val task = Runnable {
             val result: AppListResult = try {
                 val endpoint = FireEndpoint.parse(settings.endpoint())
@@ -162,7 +179,7 @@ class FireController(
             } catch (t: Throwable) {
                 AppListResult.Error(t.message ?: t.javaClass.simpleName)
             } finally {
-                pending.decrementAndGet()
+                adbLane.pending.decrementAndGet()
             }
             try {
                 onResult(result)
@@ -171,15 +188,15 @@ class FireController(
             }
         }
         try {
-            executor.execute(task)
+            adbLane.executor.execute(task)
         } catch (e: RejectedExecutionException) {
-            pending.decrementAndGet()
+            adbLane.pending.decrementAndGet()
             onResult(AppListResult.Error("Fire TV connection busy"))
         }
     }
 
-    private fun submit(onResult: (FireResult) -> Unit, work: (FireEndpoint) -> FireResult) {
-        pending.incrementAndGet()
+    private fun submit(onResult: (FireResult) -> Unit, lane: Lane = adbLane, work: (FireEndpoint) -> FireResult) {
+        lane.pending.incrementAndGet()
         val task = Runnable {
             val result: FireResult = try {
                 val endpoint = FireEndpoint.parse(settings.endpoint())
@@ -187,149 +204,44 @@ class FireController(
             } catch (t: Throwable) {
                 FireResult.Failed(t.message ?: t.javaClass.simpleName)
             } finally {
-                pending.decrementAndGet()
+                lane.pending.decrementAndGet()
             }
+            if (result is FireResult.Unreachable && lane === adbLane) lastAdbFailure = System.currentTimeMillis()
             publish(result)
             safeCall(onResult, result)
         }
         try {
-            executor.execute(task)
+            lane.executor.execute(task)
         } catch (e: RejectedExecutionException) {
-            pending.decrementAndGet()
+            lane.pending.decrementAndGet()
             val result = FireResult.Failed("Fire TV connection busy")
             publish(result)
             safeCall(onResult, result)
         }
     }
 
-    private fun sendKey(endpoint: FireEndpoint, button: FireButton): FireResult {
-        if (button == FireButton.SETTINGS) return openSettings(endpoint)
-        lightningKey(endpoint, button)?.let { return it }
-        val fast = settings.fast()
-        val command = fast?.commandFor(button) ?: "input keyevent ${button.keyCode}"
-        val result = when (val outcome = shell.send(endpoint, command)) {
-            is ShellOutcome.Error -> outcome.result
-            is ShellOutcome.Ok ->
-                if (outcome.exitCode == 0) {
-                    FireResult.Done("Sent ${button.label}")
-                } else {
-                    FireResult.Failed("Fire TV rejected ${button.label}: ${outcome.output.trim()}")
-                }
-        }
-        if (fast != null) refreshFastIfDue(endpoint, fast)
-        return result
-    }
-
-    /**
-     * Sends the key the way the official Fire TV app does (HTTPS, no ADB) when the phone is paired.
-     * Returns null when this key has no such call or pairing is missing/expired, so ADB handles it.
-     */
-    private fun lightningKey(endpoint: FireEndpoint, button: FireButton): FireResult? {
-        val token = settings.token() ?: return null
-        val command = FireLightning.commandFor(button) ?: return null
-        var result = lightning.send(endpoint.host, token, command)
-        if (result is LightningResult.Unreachable) {
-            // A sleeping Fire TV doesn't listen on 8080 until it is woken.
-            lightning.wake(endpoint.host)
-            try {
-                Thread.sleep(WAKE_WAIT_MS)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-            }
-            result = lightning.send(endpoint.host, token, command)
-        }
-        return when (result) {
-            is LightningResult.Ok -> FireResult.Done("Sent ${button.label}")
-            LightningResult.Unauthorized -> {
-                settings.setToken(null)
-                null
-            }
-            is LightningResult.Unreachable -> FireResult.Unreachable(endpoint.toString(), result.detail)
-            is LightningResult.Failed -> FireResult.Failed("Fire TV answered ${result.code}")
-        }
-    }
-
-    /** Step 1 of pairing: makes the Fire TV show a 4-digit PIN on screen. */
-    fun showPin(onResult: (FireResult) -> Unit) {
-        submit(onResult) { endpoint ->
-            lightning.wake(endpoint.host)
-            when (val r = lightning.pinDisplay(endpoint.host, "Siddu Remote")) {
-                is LightningResult.Ok -> FireResult.Done("Enter the 4-digit PIN shown on your TV")
-                is LightningResult.Unreachable -> FireResult.Unreachable(endpoint.toString(), r.detail)
-                LightningResult.Unauthorized -> FireResult.Failed("The Fire TV refused the request")
-                is LightningResult.Failed -> FireResult.Failed("Fire TV answered ${r.code}")
-            }
-        }
-    }
-
-    /** Step 2 of pairing: checks the PIN and keeps the token the Fire TV hands out. */
-    fun pair(pin: String, onResult: (FireResult) -> Unit) {
-        if (!FireLightning.isValidPin(pin)) {
-            safeCall(onResult, FireResult.Failed("The PIN is 4 digits"))
-            return
-        }
-        submit(onResult) { endpoint ->
-            when (val r = lightning.pinVerify(endpoint.host, pin)) {
-                is LightningResult.Ok -> {
-                    val token = FireLightning.parseToken(r.body)
-                    if (token == null) {
-                        FireResult.Failed("Pairing answered without a token")
-                    } else {
-                        settings.setToken(token)
-                        FireResult.Done("Paired with your Fire TV")
-                    }
-                }
-                is LightningResult.Unreachable -> FireResult.Unreachable(endpoint.toString(), r.detail)
-                LightningResult.Unauthorized -> FireResult.Failed("Wrong PIN. Show a new one and try again.")
-                is LightningResult.Failed -> FireResult.Failed("Wrong PIN or Fire TV answered ${r.code}")
-            }
-        }
-    }
-
-    fun isPaired(): Boolean = settings.token() != null
-
-    fun unpair() = settings.setToken(null)
-
-    /** Re-finds the fast-mode input node about once a minute, because its number changes on reconnects. */
-    private fun refreshFastIfDue(endpoint: FireEndpoint, old: FireFastProfile) {
-        val now = System.currentTimeMillis()
-        if (now - lastFastCheck < FAST_CHECK_MS) return
-        lastFastCheck = now
-        val outcome = shell.run(endpoint, "getevent -p") as? ShellOutcome.Ok ?: return
-        val found = FireFast.refresh(FireFast.parseDevices(outcome.output), old) ?: return
-        if (found != old) settings.setFast(found)
-    }
-
-    /** Opens the Fire TV settings; falls back to the settings key if the intent is refused. */
-    private fun openSettings(endpoint: FireEndpoint): FireResult {
-        when (val outcome = shell.run(endpoint, "am start -a android.settings.SETTINGS")) {
-            is ShellOutcome.Error -> return outcome.result
-            is ShellOutcome.Ok ->
-                if (outcome.exitCode == 0 && !outcome.output.contains("Error")) return FireResult.Done("Sent Settings")
-        }
-        return when (val outcome = shell.send(endpoint, "input keyevent ${FireButton.SETTINGS.keyCode}")) {
-            is ShellOutcome.Error -> outcome.result
-            is ShellOutcome.Ok -> FireResult.Done("Sent Settings")
-        }
-    }
-
-    private fun launchApp(endpoint: FireEndpoint, packageName: String, label: String): FireResult {
-        if (!FireApps.isValidPackage(packageName)) return FireResult.Failed("Invalid app package: $packageName")
-        settings.token()?.let { token ->
-            if (lightning.send(endpoint.host, token, FireLightning.launchCommand(packageName)) is LightningResult.Ok) {
-                return FireResult.Done("Opened $label")
-            }
-        }
-        for (category in LAUNCH_CATEGORIES) {
-            when (val outcome = shell.run(endpoint, "monkey -p $packageName -c $category 1")) {
-                is ShellOutcome.Error -> return outcome.result
-                is ShellOutcome.Ok -> if (outcome.output.contains("Events injected: 1")) {
-                    return FireResult.Done("Opened $label")
+    /** Keeps the secure connection to the Fire TV open so the next key press needs no new handshake. */
+    fun warmUp() {
+        val token = settings.token() ?: return
+        val endpoint = FireEndpoint.parse(settings.endpoint()) ?: return
+        if (lightningLane.pending.get() > 0) return
+        lightningLane.pending.incrementAndGet()
+        try {
+            lightningLane.executor.execute {
+                try {
+                    lightning.warm(endpoint.host, token)
+                } catch (_: Throwable) {
+                    // Warming is best effort.
+                } finally {
+                    lightningLane.pending.decrementAndGet()
                 }
             }
+        } catch (_: RejectedExecutionException) {
+            lightningLane.pending.decrementAndGet()
         }
-        return FireResult.Failed("Could not open $label. Is it installed on the Fire TV?")
     }
+
+    fun isPairedNow(): Boolean = settings.token() != null
 
     private fun publish(result: FireResult) {
         if (result is FireResult.Dropped) return
@@ -350,6 +262,7 @@ class FireController(
     companion object {
         /** Up to this many repeat presses may wait in the queue; further ones are dropped. */
         private const val FAST_CHECK_MS = 60_000L
+        private const val ADB_RETRY_MS = 60_000L
         private const val WAKE_WAIT_MS = 800L
         const val MAX_QUEUED_REPEATS = 3
         private const val PING = "siddu-remote-ok"

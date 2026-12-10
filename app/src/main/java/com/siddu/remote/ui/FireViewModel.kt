@@ -167,6 +167,8 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     private var typed = ""
     private var typingJob: kotlinx.coroutines.Job? = null
 
+    fun warmUp() = controller.warmUp()
+
     fun pollKeyboard() {
         if (_endpoint.value.isEmpty()) return
         controller.keyboardShown { shown -> if (shown != null) _keyboard.value = shown }

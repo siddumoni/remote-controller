@@ -86,6 +86,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // ADB-over-Wi-Fi client for the Fire TV remote (pure Kotlin, no native code).
     implementation("dev.mobile:dadb:1.2.10")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     testImplementation("junit:junit:4.13.2")
 

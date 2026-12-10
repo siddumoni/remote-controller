@@ -34,7 +34,7 @@ class AppGraph(
 ) {
     val registry = CommandRegistry(SharpProfiles.all, SharpProfiles.DEFAULT)
     val controller = RemoteController(transmitter, registry, settings, executor)
-    val fireController = FireController(fireShell, fireSettings, fireExecutor, fireLightning)
+    val fireController = FireController(fireShell, fireSettings, fireExecutor, fireLightning, newTransmitExecutor("fire-lightning"))
 
     companion object {
         fun newTransmitExecutor(name: String): Executor = Executors.newSingleThreadExecutor { runnable ->

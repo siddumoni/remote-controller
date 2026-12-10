@@ -168,4 +168,26 @@ class FireLightningTest {
         assertFalse("192.168.1.20" in hosts)
         assertTrue(FireDiscovery.hostsAround("nonsense").isEmpty())
     }
+
+    @Test
+    fun `official API keys are not stuck behind queued ADB work`() {
+        val stuck = ArrayDeque<Runnable>()
+        val settings = InMemoryFireSettings(endpoint = "192.168.1.20")
+        settings.setToken("tok")
+        val c = FireController(MockFireShell(), settings, { stuck.addLast(it) }, MockLightningApi(), direct)
+
+        c.press(FireButton.VOLUME_UP)
+        c.keyboardShown { }
+        var result: FireResult? = null
+        c.press(FireButton.HOME) { result = it }
+
+        assertEquals(FireResult.Done("Sent Home"), result)
+    }
+
+    @Test
+    fun `warming up does nothing without a pairing`() {
+        val api = MockLightningApi()
+        controller(api, token = null).warmUp()
+        assertTrue(api.commands.isEmpty())
+    }
 }

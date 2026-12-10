@@ -1,15 +1,14 @@
 package com.siddu.remote.fire
 
 import android.annotation.SuppressLint
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.URL
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
-import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.X509TrustManager
 
 /** One HTTPS POST to the Fire TV. [body] null means an empty body. */
@@ -32,6 +31,9 @@ interface LightningApi {
     fun pinDisplay(host: String, friendlyName: String): LightningResult
     fun pinVerify(host: String, pin: String): LightningResult
     fun send(host: String, token: String, command: LightningCommand): LightningResult
+
+    /** Opens (or keeps open) the secure connection so the next press is instant. Best effort. */
+    fun warm(host: String, token: String) = Unit
 
     object None : LightningApi {
         override fun wake(host: String) = Unit
@@ -93,21 +95,48 @@ object FireLightning {
     fun isValidPin(pin: String): Boolean = pin.length == 4 && pin.all { it in '0'..'9' }
 }
 
+/** Sockets with Nagle's algorithm off: a key press is one small request and must leave immediately. */
+private class NoDelaySocketFactory(private val delegate: javax.net.SocketFactory) : javax.net.SocketFactory() {
+    private fun Socket.tuned(): Socket = apply { tcpNoDelay = true }
+    override fun createSocket(): Socket = delegate.createSocket().tuned()
+    override fun createSocket(host: String, port: Int): Socket = delegate.createSocket(host, port).tuned()
+    override fun createSocket(host: String, port: Int, localAddress: java.net.InetAddress, localPort: Int): Socket =
+        delegate.createSocket(host, port, localAddress, localPort).tuned()
+    override fun createSocket(host: java.net.InetAddress, port: Int): Socket = delegate.createSocket(host, port).tuned()
+    override fun createSocket(address: java.net.InetAddress, port: Int, localAddress: java.net.InetAddress, localPort: Int): Socket =
+        delegate.createSocket(address, port, localAddress, localPort).tuned()
+}
+
 /**
- * HTTPS client for the Fire TV API. The TV uses a self-signed certificate, so certificates are not
- * checked for these connections; the connection only ever goes to the Fire TV address the user chose.
+ * HTTPS client for the Fire TV API, built on OkHttp (like the official app) so one TLS connection is
+ * kept alive and reused: a press costs a single small round trip instead of a new handshake.
+ * The TV uses a self-signed certificate, so certificates are not checked for these connections; the
+ * client only ever connects to the Fire TV address the user chose.
  */
 @SuppressLint("TrustAllX509TrustManager", "CustomX509TrustManager")
 class HttpLightningApi : LightningApi {
 
-    private val factory: SSLSocketFactory by lazy {
+    private val client: okhttp3.OkHttpClient by lazy {
         val trustAll = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = Unit
             override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) = Unit
             override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
         }
-        SSLContext.getInstance("TLS").apply { init(null, arrayOf(trustAll), SecureRandom()) }.socketFactory
+        val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trustAll), SecureRandom()) }
+        okhttp3.OkHttpClient.Builder()
+            .socketFactory(NoDelaySocketFactory(javax.net.SocketFactory.getDefault()))
+            .sslSocketFactory(ssl.socketFactory, trustAll)
+            .hostnameVerifier { _, _ -> true }
+            .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
+            .connectionPool(okhttp3.ConnectionPool(2, 5, java.util.concurrent.TimeUnit.MINUTES))
+            .connectTimeout(2_500, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .readTimeout(4_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .writeTimeout(3_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
     }
+
+    private val json = "application/json; charset=utf-8".toMediaType()
 
     override fun wake(host: String) {
         try {
@@ -120,6 +149,19 @@ class HttpLightningApi : LightningApi {
                 socket.getInputStream().read(ByteArray(256))
             }
         } catch (_: IOException) {
+            // Best effort only.
+        }
+    }
+
+    override fun warm(host: String, token: String) {
+        try {
+            val request = okhttp3.Request.Builder()
+                .url("https://$host:${FireLightning.PORT}/")
+                .header("X-Api-Key", FireLightning.API_KEY)
+                .header("X-Client-Token", token)
+                .build()
+            client.newCall(request).execute().use { }
+        } catch (_: Exception) {
             // Best effort only.
         }
     }
@@ -139,40 +181,27 @@ class HttpLightningApi : LightningApi {
         return last
     }
 
-    private fun post(host: String, token: String?, request: LightningRequest): LightningResult {
-        return try {
-            val connection = URL("https://$host:${FireLightning.PORT}${request.path}").openConnection() as HttpsURLConnection
-            try {
-                connection.sslSocketFactory = factory
-                connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
-                connection.connectTimeout = 2_500
-                connection.readTimeout = 4_000
-                connection.requestMethod = "POST"
-                connection.setRequestProperty("X-Api-Key", FireLightning.API_KEY)
-                if (token != null) connection.setRequestProperty("X-Client-Token", token)
-                connection.setRequestProperty("User-Agent", "okhttp/4.10.0")
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                connection.doOutput = true
-                val bytes = (request.body ?: "").toByteArray()
-                connection.setFixedLengthStreamingMode(bytes.size)
-                connection.outputStream.use { it.write(bytes) }
-                val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-                when (code) {
-                    in 200..299 -> LightningResult.Ok(text)
-                    401, 403 -> LightningResult.Unauthorized
-                    else -> LightningResult.Failed(code, text.take(200))
-                }
-            } finally {
-                // Keeps the TLS connection for the next press when the response was fully read.
-                connection.disconnect()
+    private fun post(host: String, token: String?, request: LightningRequest): LightningResult = try {
+        val builder = okhttp3.Request.Builder()
+            .url("https://$host:${FireLightning.PORT}${request.path}")
+            .header("X-Api-Key", FireLightning.API_KEY)
+            .header("User-Agent", "okhttp/4.10.0")
+            .post((request.body ?: "").toRequestBody(json))
+        if (token != null) builder.header("X-Client-Token", token)
+        client.newCall(builder.build()).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            when (response.code) {
+                in 200..299 -> LightningResult.Ok(text)
+                401, 403 -> LightningResult.Unauthorized
+                else -> LightningResult.Failed(response.code, text.take(200))
             }
-        } catch (e: IOException) {
-            LightningResult.Unreachable(e.message ?: e.javaClass.simpleName)
-        } catch (e: SecurityException) {
-            LightningResult.Unreachable("blocked by the system")
         }
+    } catch (e: IOException) {
+        LightningResult.Unreachable(e.message ?: e.javaClass.simpleName)
+    } catch (e: IllegalArgumentException) {
+        LightningResult.Failed(0, e.message.orEmpty())
+    } catch (e: SecurityException) {
+        LightningResult.Unreachable("blocked by the system")
     }
 }
 

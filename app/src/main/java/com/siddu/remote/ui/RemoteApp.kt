@@ -101,6 +101,8 @@ fun RemoteApp(
                                 onOpenSetup = { screen = Screen.FireSetup },
                                 keyboardShown = keyboardShown,
                                 onPollKeyboard = fireViewModel::pollKeyboard,
+                                paired = firePaired,
+                                onWarmUp = fireViewModel::warmUp,
                                 onTextChange = fireViewModel::onTextChanged,
                                 onEnter = fireViewModel::enter,
                                 onTypingReset = fireViewModel::typingReset,
