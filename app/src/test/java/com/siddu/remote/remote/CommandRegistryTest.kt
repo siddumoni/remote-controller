@@ -128,9 +128,10 @@ class CommandRegistryTest {
         assertEquals(NecCode(0x007F, 0x58, true), codes[RIGHT])
         assertEquals(NecCode(0x007F, 0x4E, true), codes[BACK])
         // No public code exists for these, so they must stay unmapped rather than guessed.
+        assertNull(codes[RemoteCommand.MUTE])
         assertNull(codes[SETTINGS])
         assertNull(codes[PLAY_PAUSE])
-        assertEquals(listOf(SETTINGS, PLAY_PAUSE), SharpProfiles.AQUOS_NEC_EXT.unmappedCommands)
+        assertEquals(listOf(RemoteCommand.MUTE, SETTINGS, PLAY_PAUSE), SharpProfiles.AQUOS_NEC_EXT.unmappedCommands)
         assertTrue(BACK in SharpProfiles.AQUOS_NEC_EXT.approximations)
     }
 

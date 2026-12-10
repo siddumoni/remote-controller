@@ -49,7 +49,7 @@ class TvLayoutTest {
     fun `more than three buttons wrap into rows`() {
         val layout = TvLayout(TvItem.BUTTONS.map { TvEntry(it) })
         val rows = layout.blocks().filterIsInstance<TvBlock.Buttons>()
-        assertEquals(listOf(3, 2), rows.map { it.items.size })
+        assertEquals(listOf(3, 3), rows.map { it.items.size })
     }
 
     @Test

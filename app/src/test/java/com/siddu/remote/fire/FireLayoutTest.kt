@@ -52,7 +52,9 @@ class FireLayoutTest {
 
     @Test
     fun `swipe pad can be turned on and survives a round trip`() {
-        val on = default.toggled("SWIPE:swipe")
+        assertTrue(default.visible.any { it.kind == FireEntryKind.SWIPE })
+        assertFalse(default.toggled("SWIPE:swipe").visible.any { it.kind == FireEntryKind.SWIPE })
+        val on = default.toggled("SWIPE:swipe").toggled("SWIPE:swipe")
         assertTrue(on.visible.any { it.kind == FireEntryKind.SWIPE })
         assertEquals(on, FireLayout.deserialize(on.serialize()))
         assertEquals("Swipe pad", on.entries.first { it.kind == FireEntryKind.SWIPE }.title)
