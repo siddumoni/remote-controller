@@ -87,9 +87,10 @@ class FireLayoutTest {
 
         val layout = FireLayout.deserialize(text)
 
-        assertEquals(listOf("BUTTON:HOME", "APP:com.example.good"), layout.entries.map { it.id })
-        assertFalse(layout.entries[1].enabled)
-        assertEquals("Good", layout.entries[1].label)
+        // Power is added in front of the first key for layouts saved without it.
+        assertEquals(listOf("BUTTON:POWER", "BUTTON:HOME", "APP:com.example.good"), layout.entries.map { it.id })
+        assertFalse(layout.entries[2].enabled)
+        assertEquals("Good", layout.entries[2].label)
     }
 
     @Test
