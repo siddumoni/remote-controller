@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,10 +46,7 @@ import com.siddu.remote.ui.components.DpadKey
 import com.siddu.remote.ui.components.KeySurface
 import com.siddu.remote.ui.FireIcons
 import com.siddu.remote.ui.components.KeyIcon
-import com.siddu.remote.ui.components.ModeSwitch
 import com.siddu.remote.ui.components.SwipePad
-import com.siddu.remote.ui.components.RemoteHeader
-import com.siddu.remote.ui.components.RemoteMode
 import com.siddu.remote.ui.theme.Canvas
 import com.siddu.remote.ui.theme.Caution
 import com.siddu.remote.ui.theme.AppNavy
@@ -60,11 +61,8 @@ fun FireScreen(
     layout: FireLayout,
     endpoint: String,
     event: FireEvent?,
-    mode: RemoteMode,
-    onModeChange: (RemoteMode) -> Unit,
     onPress: (FireButton) -> Unit,
     onLaunch: (packageName: String, label: String) -> Unit,
-    onOpenSetup: () -> Unit,
     keyboardShown: Boolean,
     onPollKeyboard: () -> Unit,
     paired: Boolean,
@@ -91,15 +89,12 @@ fun FireScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color.White, com.siddu.remote.ui.theme.FireCanvas)))
-            .safeDrawingPadding()
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal + androidx.compose.foundation.layout.WindowInsetsSides.Bottom))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        RemoteHeader("Fire TV Stick", onOpenSetup)
-        Spacer(Modifier.height(8.dp))
-        ModeSwitch(mode, onModeChange)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(4.dp))
         FireStatusPanel(endpoint, event, paired)
         Spacer(Modifier.height(12.dp))
         TypingField(keyboardShown, onTextChange, onEnter, onTypingReset)

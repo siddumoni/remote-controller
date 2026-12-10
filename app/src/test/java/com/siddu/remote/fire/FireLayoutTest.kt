@@ -22,15 +22,23 @@ class FireLayoutTest {
     }
 
     @Test
-    fun `volume, mute, rewind, fast forward, wake, menu and the swipe pad are off by default`() {
+    fun `volume, rewind, fast forward, wake, menu and Prime Video are off by default`() {
         val off = default.entries.filter { !it.enabled }.map { it.id }.toSet()
         assertEquals(
             setOf(
-                "SWIPE:swipe", "BUTTON:VOLUME_UP", "BUTTON:VOLUME_DOWN", "BUTTON:MUTE",
+                "APP:com.amazon.avod", "BUTTON:VOLUME_UP", "BUTTON:VOLUME_DOWN",
                 "BUTTON:REWIND", "BUTTON:FAST_FORWARD", "BUTTON:WAKE", "BUTTON:MENU",
             ),
             off,
         )
+    }
+
+    @Test
+    fun `mute and the swipe pad are on by default, prime video is off`() {
+        val visible = default.visible.map { it.id }
+        assertTrue("BUTTON:MUTE" in visible && "SWIPE:swipe" in visible && "PAD:pad" in visible)
+        assertFalse("APP:com.amazon.avod" in visible)
+        assertTrue(default.entries.any { it.id == "APP:com.amazon.avod" })
     }
 
     @Test
@@ -44,7 +52,9 @@ class FireLayoutTest {
 
     @Test
     fun `swipe pad can be turned on and survives a round trip`() {
-        val on = default.toggled("SWIPE:swipe")
+        assertTrue(default.visible.any { it.kind == FireEntryKind.SWIPE })
+        assertFalse(default.toggled("SWIPE:swipe").visible.any { it.kind == FireEntryKind.SWIPE })
+        val on = default.toggled("SWIPE:swipe").toggled("SWIPE:swipe")
         assertTrue(on.visible.any { it.kind == FireEntryKind.SWIPE })
         assertEquals(on, FireLayout.deserialize(on.serialize()))
         assertEquals("Swipe pad", on.entries.first { it.kind == FireEntryKind.SWIPE }.title)

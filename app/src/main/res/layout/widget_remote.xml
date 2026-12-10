@@ -28,6 +28,18 @@
             android:src="@drawable/ic_power"
             android:tint="#FFFFFF" />
 
+        <ImageView
+            android:id="@+id/w_mute"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_btn"
+            android:contentDescription="@string/cd_mute"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_volume_off" />
+
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"

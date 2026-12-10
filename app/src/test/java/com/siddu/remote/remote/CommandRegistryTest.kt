@@ -30,12 +30,12 @@ class CommandRegistryTest {
     private val registry = CommandRegistry(SharpProfiles.all, SharpProfiles.DEFAULT)
 
     @Test
-    fun `the remote has exactly the thirteen required buttons`() {
+    fun `the remote has the thirteen required buttons plus mute`() {
         assertEquals(
-            setOf(POWER, VOLUME_UP, VOLUME_DOWN, MENU, SETTINGS, SOURCE, BACK, OK, PLAY_PAUSE, UP, DOWN, LEFT, RIGHT),
+            setOf(POWER, VOLUME_UP, VOLUME_DOWN, RemoteCommand.MUTE, MENU, SETTINGS, SOURCE, BACK, OK, PLAY_PAUSE, UP, DOWN, LEFT, RIGHT),
             RemoteCommand.entries.toSet(),
         )
-        assertEquals(13, RemoteCommand.entries.size)
+        assertEquals(14, RemoteCommand.entries.size)
     }
 
     @Test
@@ -47,7 +47,7 @@ class CommandRegistryTest {
     @Test
     fun `fromName resolves names and rejects unknown ones`() {
         RemoteCommand.entries.forEach { assertSame(it, RemoteCommand.fromName(it.name)) }
-        assertNull(RemoteCommand.fromName("MUTE"))
+        assertNull(RemoteCommand.fromName("CHANNEL_UP"))
         assertNull(RemoteCommand.fromName(null))
     }
 
@@ -128,9 +128,10 @@ class CommandRegistryTest {
         assertEquals(NecCode(0x007F, 0x58, true), codes[RIGHT])
         assertEquals(NecCode(0x007F, 0x4E, true), codes[BACK])
         // No public code exists for these, so they must stay unmapped rather than guessed.
+        assertNull(codes[RemoteCommand.MUTE])
         assertNull(codes[SETTINGS])
         assertNull(codes[PLAY_PAUSE])
-        assertEquals(listOf(SETTINGS, PLAY_PAUSE), SharpProfiles.AQUOS_NEC_EXT.unmappedCommands)
+        assertEquals(listOf(RemoteCommand.MUTE, SETTINGS, PLAY_PAUSE), SharpProfiles.AQUOS_NEC_EXT.unmappedCommands)
         assertTrue(BACK in SharpProfiles.AQUOS_NEC_EXT.approximations)
     }
 
@@ -158,7 +159,7 @@ class CommandRegistryTest {
     @Test
     fun `custom profile starts completely empty`() {
         assertTrue(SharpProfiles.CUSTOM.codes.isEmpty())
-        assertEquals(13, SharpProfiles.CUSTOM.unmappedCommands.size)
+        assertEquals(14, SharpProfiles.CUSTOM.unmappedCommands.size)
     }
 
     @Test

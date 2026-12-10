@@ -49,8 +49,15 @@ class FireLightningTest {
     }
 
     @Test
+    fun `power and sleep use the official sleep action`() {
+        listOf(FireButton.POWER, FireButton.SLEEP).forEach {
+            assertEquals("/v1/FireTV?action=sleep", FireLightning.commandFor(it)!!.requests[0].path)
+        }
+    }
+
+    @Test
     fun `keys without an official call have none`() {
-        listOf(FireButton.POWER, FireButton.VOLUME_UP, FireButton.MUTE, FireButton.SLEEP, FireButton.SETTINGS)
+        listOf(FireButton.VOLUME_UP, FireButton.MUTE, FireButton.SETTINGS)
             .forEach { assertNull(it.name, FireLightning.commandFor(it)) }
     }
 
@@ -113,9 +120,21 @@ class FireLightningTest {
     }
 
     @Test
-    fun `an unreachable Fire TV is reported`() {
+    fun `an unreachable Fire TV is reported with the real reason`() {
         val api = MockLightningApi(respond = { LightningResult.Unreachable("refused") })
-        assertTrue(controller(api).pressNow(FireButton.HOME) is FireResult.Unreachable)
+        val shell = MockFireShell { ShellOutcome.Error(FireResult.Unreachable("192.168.1.20", "no adb")) }
+        val result = controller(api, shell).pressNow(FireButton.HOME)
+        assertTrue(result is FireResult.Failed)
+        assertTrue((result as FireResult.Failed).message.contains("refused"))
+        assertEquals(2, api.commands.size)
+    }
+
+    @Test
+    fun `ADB is the last resort when the remote service stays silent`() {
+        val api = MockLightningApi(respond = { LightningResult.Unreachable("refused") })
+        val shell = MockFireShell()
+        assertEquals(FireResult.Done("Sent Home"), controller(api, shell).pressNow(FireButton.HOME))
+        assertEquals(listOf("input keyevent 3"), shell.commands)
     }
 
     @Test

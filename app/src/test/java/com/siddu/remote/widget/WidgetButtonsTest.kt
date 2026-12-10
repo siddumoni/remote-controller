@@ -13,6 +13,7 @@ class WidgetButtonsTest {
             R.id.w_power to RemoteCommand.POWER,
             R.id.w_volume_up to RemoteCommand.VOLUME_UP,
             R.id.w_volume_down to RemoteCommand.VOLUME_DOWN,
+            R.id.w_mute to RemoteCommand.MUTE,
             R.id.w_up to RemoteCommand.UP,
             R.id.w_down to RemoteCommand.DOWN,
             R.id.w_left to RemoteCommand.LEFT,

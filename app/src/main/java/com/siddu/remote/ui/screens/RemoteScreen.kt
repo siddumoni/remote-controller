@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,10 +43,7 @@ import com.siddu.remote.ui.HardwareInfo
 import com.siddu.remote.ui.components.Dpad
 import com.siddu.remote.ui.components.DpadKey
 import com.siddu.remote.ui.components.KeyIcon
-import com.siddu.remote.ui.components.ModeSwitch
-import com.siddu.remote.ui.components.RemoteHeader
 import com.siddu.remote.ui.components.RemoteKey
-import com.siddu.remote.ui.components.RemoteMode
 import com.siddu.remote.ui.theme.Canvas
 import com.siddu.remote.ui.theme.Caution
 import com.siddu.remote.ui.theme.Ink
@@ -56,24 +57,18 @@ fun RemoteScreen(
     profile: IrProfile,
     layout: TvLayout,
     event: SendEvent?,
-    mode: RemoteMode,
-    onModeChange: (RemoteMode) -> Unit,
     onKey: (RemoteCommand) -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color.White, Canvas)))
-            .safeDrawingPadding()
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal + androidx.compose.foundation.layout.WindowInsetsSides.Bottom))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        RemoteHeader("Sharp TV", onOpenSettings)
-        Spacer(Modifier.height(8.dp))
-        ModeSwitch(mode, onModeChange)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(4.dp))
         StatusPanel(hardware, profile, event)
         Spacer(Modifier.height(22.dp))
 
@@ -255,6 +250,7 @@ private fun DpadKey.toCommand(): RemoteCommand = when (this) {
 }
 
 private fun tvButton(item: TvItem): Pair<RemoteCommand, Int> = when (item) {
+    TvItem.MUTE -> RemoteCommand.MUTE to R.drawable.ic_volume_off
     TvItem.MENU -> RemoteCommand.MENU to R.drawable.ic_menu
     TvItem.SETTINGS -> RemoteCommand.SETTINGS to R.drawable.ic_tune
     TvItem.SOURCE -> RemoteCommand.SOURCE to R.drawable.ic_input

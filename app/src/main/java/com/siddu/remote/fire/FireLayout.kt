@@ -64,18 +64,19 @@ data class FireLayout(val entries: List<FireEntry>) {
         val DEFAULT: FireLayout = FireLayout(
             buildList {
                 add(FireEntry(FireEntryKind.PAD, PAD_KEY))
-                add(FireEntry(FireEntryKind.SWIPE, SWIPE_KEY, enabled = false))
+                add(FireEntry(FireEntryKind.SWIPE, SWIPE_KEY))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.POWER.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.HOME.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.BACK.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.SETTINGS.name))
                 FireApps.presets.forEach {
-                    add(FireEntry(FireEntryKind.APP, it.packageName, true, it.label))
+                    add(FireEntry(FireEntryKind.APP, it.packageName, it.packageName != FireApps.PRIME_VIDEO, it.label))
                 }
+                add(FireEntry(FireEntryKind.BUTTON, FireButton.MUTE.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.PLAY_PAUSE.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.SLEEP.name))
                 for (b in listOf(
-                    FireButton.REWIND, FireButton.FAST_FORWARD, FireButton.VOLUME_DOWN, FireButton.MUTE,
+                    FireButton.REWIND, FireButton.FAST_FORWARD, FireButton.VOLUME_DOWN,
                     FireButton.VOLUME_UP, FireButton.WAKE, FireButton.MENU,
                 )) add(FireEntry(FireEntryKind.BUTTON, b.name, enabled = false))
             },

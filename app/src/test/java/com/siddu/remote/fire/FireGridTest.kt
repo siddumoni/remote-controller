@@ -65,7 +65,19 @@ class FireGridTest {
         val swipe = FireEntry(FireEntryKind.SWIPE, FireLayout.SWIPE_KEY)
         val layout = layoutOf(button(FireButton.HOME), swipe, button(FireButton.BACK))
         assertEquals(listOf(true, true, true), FireGrid.blocks(layout).mapIndexed { i, b -> if (i == 1) b == FireBlock.Swipe else b is FireBlock.Row })
-        assertEquals(2, FireGrid.widgetRows(layout).size)
+        // Two key rows, plus the D-pad every widget carries.
+        assertEquals(2 + 3, FireGrid.widgetRows(layout).size)
+    }
+
+    @Test
+    fun `widgets always get a d-pad, in front when the layout has none`() {
+        val swipeOnly = layoutOf(FireEntry(FireEntryKind.SWIPE, FireLayout.SWIPE_KEY), button(FireButton.HOME))
+        val rows = FireGrid.widgetRows(swipeOnly)
+        val keys = rows.take(3).flatten().filterNotNull().map { (it.action as FireCellAction.Key).button }
+        assertEquals(setOf(FireButton.UP, FireButton.DOWN, FireButton.LEFT, FireButton.RIGHT, FireButton.OK), keys.toSet())
+        assertEquals(4, rows.size)
+        // A layout with its own pad is not given a second one.
+        assertEquals(3 + 1, FireGrid.widgetRows(layoutOf(FireEntry(FireEntryKind.PAD, FireLayout.PAD_KEY), button(FireButton.HOME))).size)
     }
 
     @Test

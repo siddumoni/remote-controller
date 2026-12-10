@@ -11,13 +11,13 @@ class TvLayoutTest {
     private val default = TvLayout.DEFAULT
 
     @Test
-    fun `default layout looks like the original remote`() {
+    fun `default layout is the original remote plus Mute`() {
         assertEquals(
             listOf(
                 TvBlock.PowerVolume(power = true, volume = true),
                 TvBlock.Buttons(listOf(TvItem.MENU, TvItem.SETTINGS, TvItem.SOURCE)),
                 TvBlock.Pad,
-                TvBlock.Buttons(listOf(TvItem.BACK, TvItem.PLAY_PAUSE)),
+                TvBlock.Buttons(listOf(TvItem.BACK, TvItem.PLAY_PAUSE, TvItem.MUTE)),
             ),
             default.blocks(),
         )
@@ -49,7 +49,7 @@ class TvLayoutTest {
     fun `more than three buttons wrap into rows`() {
         val layout = TvLayout(TvItem.BUTTONS.map { TvEntry(it) })
         val rows = layout.blocks().filterIsInstance<TvBlock.Buttons>()
-        assertEquals(listOf(3, 2), rows.map { it.items.size })
+        assertEquals(listOf(3, 3), rows.map { it.items.size })
     }
 
     @Test

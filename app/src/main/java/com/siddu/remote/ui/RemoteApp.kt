@@ -17,6 +17,13 @@ import com.siddu.remote.ui.screens.FireScreen
 import com.siddu.remote.ui.screens.FireSetupScreen
 import com.siddu.remote.ui.screens.IrTestScreen
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.graphics.Color
 import com.siddu.remote.ui.screens.RemoteScreen
 import com.siddu.remote.ui.screens.SettingsScreen
 import com.siddu.remote.ui.screens.TvCustomizeScreen
@@ -73,40 +80,47 @@ fun RemoteApp(
                         mode = if (it == 1) RemoteMode.FIRE else RemoteMode.TV
                     }
                 }
-                androidx.compose.foundation.pager.HorizontalPager(
-                    state = pager,
-                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                ) { page ->
-                    if (page == 0) {
-                        RemoteScreen(
-                            hardware = hardware,
-                            profile = profile,
-                            layout = tvLayout,
-                            event = event,
-                            mode = mode,
-                            onModeChange = { mode = it },
-                            onKey = viewModel::press,
-                            onOpenSettings = { screen = Screen.Settings },
-                        )
-                    } else {
-                        com.siddu.remote.ui.theme.FireTheme {
-                            FireScreen(
-                                layout = fireLayout,
-                                endpoint = fireEndpoint,
-                                event = fireEvent,
-                                mode = mode,
-                                onModeChange = { mode = it },
-                                onPress = fireViewModel::press,
-                                onLaunch = fireViewModel::launch,
-                                onOpenSetup = { screen = Screen.FireSetup },
-                                keyboardShown = keyboardShown,
-                                onPollKeyboard = fireViewModel::pollKeyboard,
-                                paired = firePaired,
-                                onWarmUp = fireViewModel::warmUp,
-                                onTextChange = fireViewModel::onTextChanged,
-                                onEnter = fireViewModel::enter,
-                                onTypingReset = fireViewModel::typingReset,
+                val progress = { (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f) }
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier
+                        .fillMaxSize()
+                        .background(Color.White)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+                ) {
+                    com.siddu.remote.ui.components.RemoteHeader(
+                        progress = progress,
+                        onOpenSetup = { screen = if (progress() >= 0.5f) Screen.FireSetup else Screen.Settings },
+                        onModeChange = { mode = it },
+                    )
+                    androidx.compose.foundation.pager.HorizontalPager(
+                        state = pager,
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    ) { page ->
+                        if (page == 0) {
+                            RemoteScreen(
+                                hardware = hardware,
+                                profile = profile,
+                                layout = tvLayout,
+                                event = event,
+                                onKey = viewModel::press,
                             )
+                        } else {
+                            com.siddu.remote.ui.theme.FireTheme {
+                                FireScreen(
+                                    layout = fireLayout,
+                                    endpoint = fireEndpoint,
+                                    event = fireEvent,
+                                    onPress = fireViewModel::press,
+                                    onLaunch = fireViewModel::launch,
+                                    keyboardShown = keyboardShown,
+                                    onPollKeyboard = fireViewModel::pollKeyboard,
+                                    paired = firePaired,
+                                    onWarmUp = fireViewModel::warmUp,
+                                    onTextChange = fireViewModel::onTextChanged,
+                                    onEnter = fireViewModel::enter,
+                                    onTypingReset = fireViewModel::typingReset,
+                                )
+                            }
                         }
                     }
                 }

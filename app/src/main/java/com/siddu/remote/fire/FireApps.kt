@@ -8,9 +8,11 @@ object FireApps {
      * Starting hotkeys. Package names are the commonly published ones and are not verified on every
      * Fire TV: if one is wrong, use "Add app hotkey" to pick the real package from the device.
      */
+    const val PRIME_VIDEO = "com.amazon.avod"
+
     val presets: List<Preset> = listOf(
         Preset("com.amazon.firetv.youtube", "YouTube"),
-        Preset("com.amazon.avod", "Prime Video"),
+        Preset(PRIME_VIDEO, "Prime Video"),
         Preset("in.startv.hotstar", "Hotstar"),
     )
 
