@@ -32,8 +32,14 @@ interface LightningApi {
     fun pinVerify(host: String, pin: String): LightningResult
     fun send(host: String, token: String, command: LightningCommand): LightningResult
 
-    /** Opens (or keeps open) the secure connection so the next press is instant. Best effort. */
-    fun warm(host: String, token: String) = Unit
+    /** Opens (or keeps open) the secure connection so the next press is instant. False when the TV didn't answer. */
+    fun warm(host: String, token: String): Boolean = true
+
+    /** Waits until the Fire TV's remote service accepts connections (it needs a moment after a wake-up). */
+    fun awaitReady(host: String, timeoutMs: Long): Boolean = true
+
+    /** Drops pooled connections, e.g. after the phone changed networks. */
+    fun reset() = Unit
 
     object None : LightningApi {
         override fun wake(host: String) = Unit
@@ -153,17 +159,37 @@ class HttpLightningApi : LightningApi {
         }
     }
 
-    override fun warm(host: String, token: String) {
-        try {
-            val request = okhttp3.Request.Builder()
-                .url("https://$host:${FireLightning.PORT}/")
-                .header("X-Api-Key", FireLightning.API_KEY)
-                .header("X-Client-Token", token)
-                .build()
-            client.newCall(request).execute().use { }
-        } catch (_: Exception) {
-            // Best effort only.
+    override fun warm(host: String, token: String): Boolean = try {
+        val request = okhttp3.Request.Builder()
+            .url("https://$host:${FireLightning.PORT}/")
+            .header("X-Api-Key", FireLightning.API_KEY)
+            .header("X-Client-Token", token)
+            .build()
+        client.newCall(request).execute().use { true }
+    } catch (_: Exception) {
+        false
+    }
+
+    override fun awaitReady(host: String, timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                Socket().use { it.connect(InetSocketAddress(host, FireLightning.PORT), 500) }
+                return true
+            } catch (_: IOException) {
+                try {
+                    Thread.sleep(250)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return false
+                }
+            }
         }
+        return false
+    }
+
+    override fun reset() {
+        client.connectionPool.evictAll()
     }
 
     override fun pinDisplay(host: String, friendlyName: String): LightningResult =

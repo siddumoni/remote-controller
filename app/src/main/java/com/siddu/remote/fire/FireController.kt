@@ -229,7 +229,11 @@ class FireController(
         try {
             lightningLane.executor.execute {
                 try {
-                    lightning.warm(endpoint.host, token)
+                    if (!lightning.warm(endpoint.host, token)) {
+                        // Keep the TV's remote service awake so the first press after a break works.
+                        lightning.reset()
+                        lightning.wake(endpoint.host)
+                    }
                 } catch (_: Throwable) {
                     // Warming is best effort.
                 } finally {
@@ -270,13 +274,11 @@ class FireController(
         val command = FireLightning.commandFor(button) ?: return null
         var result = lightning.send(endpoint.host, token, command)
         if (result is LightningResult.Unreachable) {
-            // A sleeping Fire TV doesn't listen on 8080 until it is woken.
+            // The remote service sleeps when idle and pooled connections go stale when the phone changes
+            // network: drop them, wake the service and wait for it before one retry.
+            lightning.reset()
             lightning.wake(endpoint.host)
-            try {
-                Thread.sleep(WAKE_WAIT_MS)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-            }
+            lightning.awaitReady(endpoint.host, READY_WAIT_MS)
             result = lightning.send(endpoint.host, token, command)
         }
         return when (result) {
@@ -285,8 +287,19 @@ class FireController(
                 settings.setToken(null)
                 null
             }
-            is LightningResult.Unreachable -> FireResult.Unreachable(endpoint.toString(), result.detail)
             is LightningResult.Failed -> FireResult.Failed("Fire TV answered ${result.code}")
+            is LightningResult.Unreachable -> {
+                // Last resort: ADB, if it happens to be set up.
+                val fallback = shell.send(endpoint, "input keyevent ${button.keyCode}")
+                if (fallback is ShellOutcome.Ok && fallback.exitCode == 0) {
+                    FireResult.Done("Sent ${button.label}")
+                } else {
+                    FireResult.Failed(
+                        "The Fire TV's remote service didn't answer (${result.detail}). " +
+                            "Wake the TV, check the phone is on the same Wi-Fi, or pair again in Setup.",
+                    )
+                }
+            }
         }
     }
 
@@ -392,7 +405,7 @@ class FireController(
         /** Up to this many repeat presses may wait in the queue; further ones are dropped. */
         private const val FAST_CHECK_MS = 60_000L
         private const val ADB_RETRY_MS = 60_000L
-        private const val WAKE_WAIT_MS = 800L
+        private const val READY_WAIT_MS = 5_000L
         const val MAX_QUEUED_REPEATS = 3
         private const val PING = "siddu-remote-ok"
         private val LAUNCH_CATEGORIES = listOf("android.intent.category.LAUNCHER", "android.intent.category.LEANBACK_LAUNCHER")
