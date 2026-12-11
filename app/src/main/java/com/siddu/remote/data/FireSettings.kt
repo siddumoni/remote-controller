@@ -58,7 +58,7 @@ class SharedPrefsFireSettings(context: Context) : FireSettings {
         private const val KEY_TOKEN = "lightning_token"
         const val PREFS_NAME = "siddu_remote_fire"
         private const val KEY_ENDPOINT = "endpoint"
-        private const val KEY_LAYOUT = "layout_v4"
+        private const val KEY_LAYOUT = "layout_v3"
     }
 }
 
