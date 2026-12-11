@@ -1,12 +1,20 @@
 package com.siddu.remote.fire
 
 import com.siddu.remote.data.FireSettings
+import com.siddu.remote.remote.RemoteCommand
+import com.siddu.remote.remote.SendResult
+import com.siddu.remote.remote.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.Executor
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicInteger
+
+/** Sends an infrared command to the Sharp TV (the phone's IR blaster). */
+fun interface IrSender {
+    fun send(command: RemoteCommand, onResult: (SendResult) -> Unit)
+}
 
 data class FireEvent(val seq: Long, val result: FireResult)
 
@@ -21,6 +29,7 @@ class FireController(
     private val executor: Executor,
     private val lightning: LightningApi = LightningApi.None,
     lightningExecutor: Executor = executor,
+    private val ir: IrSender? = null,
 ) {
     /** One serial queue. Official-API keys and ADB work use separate lanes so slow ADB never delays a key press. */
     private class Lane(val executor: Executor) {
@@ -38,12 +47,36 @@ class FireController(
     val events: StateFlow<FireEvent?> = _events.asStateFlow()
 
     fun press(button: FireButton, onResult: (FireResult) -> Unit = {}) {
+        // Like the hardware remote: volume, mute and power go to the Sharp TV by IR, not to the stick.
+        val irCommand = if (ir == null) null else irCommandFor(button)
+        if (irCommand != null) {
+            ir!!.send(irCommand) { sent ->
+                val result = when (sent) {
+                    is SendResult.Sent -> FireResult.Done("Sent ${button.label} to the Sharp TV (IR)")
+                    is SendResult.Debounced -> FireResult.Dropped
+                    else -> FireResult.Failed(sent.userMessage())
+                }
+                publish(result)
+                safeCall(onResult, result)
+            }
+            // Power also puts the stick to sleep so the HDMI source goes empty, as the real remote does.
+            if (button == FireButton.POWER) press(FireButton.SLEEP)
+            return
+        }
         val lane = if (viaLightning(button)) lightningLane else adbLane
         if (button.repeatable && lane.pending.get() >= MAX_QUEUED_REPEATS) {
             safeCall(onResult, FireResult.Dropped)
             return
         }
         submit(onResult, lane) { endpoint -> sendKey(endpoint, button) }
+    }
+
+    private fun irCommandFor(button: FireButton): RemoteCommand? = when (button) {
+        FireButton.POWER -> RemoteCommand.POWER
+        FireButton.VOLUME_UP -> RemoteCommand.VOLUME_UP
+        FireButton.VOLUME_DOWN -> RemoteCommand.VOLUME_DOWN
+        FireButton.MUTE -> RemoteCommand.MUTE
+        else -> null
     }
 
     private fun viaLightning(button: FireButton): Boolean =
