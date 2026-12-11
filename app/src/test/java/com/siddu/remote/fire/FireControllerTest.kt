@@ -1,6 +1,8 @@
 package com.siddu.remote.fire
 
 import com.siddu.remote.data.InMemoryFireSettings
+import com.siddu.remote.remote.RemoteCommand
+import com.siddu.remote.remote.SendResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -47,6 +49,40 @@ class FireControllerTest {
         val keys = FireButton.entries.filter { it != FireButton.SETTINGS }
         keys.forEach { c.pressNow(it) }
         assertEquals(keys.map { "input keyevent ${it.keyCode}" }, shell.commands)
+    }
+
+    private fun withIr(shell: MockFireShell, sent: MutableList<RemoteCommand>, result: (RemoteCommand) -> SendResult) =
+        FireController(
+            shell, InMemoryFireSettings(endpoint = "192.168.1.20"), direct,
+            ir = IrSender { c, cb -> sent += c; cb(result(c)) },
+        )
+
+    @Test
+    fun `volume and mute go to the sharp tv by IR and never touch the stick`() {
+        val shell = MockFireShell()
+        val sent = mutableListOf<RemoteCommand>()
+        val c = withIr(shell, sent) { SendResult.Sent(it, "x", 0) }
+        listOf(FireButton.VOLUME_UP, FireButton.VOLUME_DOWN, FireButton.MUTE).forEach { c.pressNow(it) }
+        assertEquals(listOf(RemoteCommand.VOLUME_UP, RemoteCommand.VOLUME_DOWN, RemoteCommand.MUTE), sent)
+        assertTrue(shell.commands.isEmpty())
+    }
+
+    @Test
+    fun `power sends the sharp ir power code and also puts the stick to sleep`() {
+        val shell = MockFireShell()
+        val sent = mutableListOf<RemoteCommand>()
+        val c = withIr(shell, sent) { SendResult.Sent(it, "x", 0) }
+        c.pressNow(FireButton.POWER)
+        assertEquals(listOf(RemoteCommand.POWER), sent)
+        assertEquals(listOf("input keyevent 223"), shell.commands)
+    }
+
+    @Test
+    fun `a button with no ir code says so instead of doing nothing`() {
+        val sent = mutableListOf<RemoteCommand>()
+        val c = withIr(MockFireShell(), sent) { SendResult.Unmapped(it, "Sharp legacy") }
+        val result = c.pressNow(FireButton.MUTE)
+        assertTrue(result is FireResult.Failed && (result as FireResult.Failed).message.contains("no code"))
     }
 
     @Test
