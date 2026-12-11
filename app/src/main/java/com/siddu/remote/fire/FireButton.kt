@@ -23,6 +23,8 @@ enum class FireButton(
     VOLUME_UP("Volume +", "Vol +", 24, repeatable = true),
     VOLUME_DOWN("Volume -", "Vol -", 25, repeatable = true),
     MUTE("Mute", "Mute", 164),
+    /** Sharp TV input select, sent by IR (178 is only the stick-side fallback). */
+    SOURCE("Source", "Source", 178),
     UP("Up", "▲", 19, repeatable = true),
     DOWN("Down", "▼", 20, repeatable = true),
     LEFT("Left", "◀", 21, repeatable = true),

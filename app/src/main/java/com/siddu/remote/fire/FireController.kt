@@ -76,6 +76,7 @@ class FireController(
         FireButton.VOLUME_UP -> RemoteCommand.VOLUME_UP
         FireButton.VOLUME_DOWN -> RemoteCommand.VOLUME_DOWN
         FireButton.MUTE -> RemoteCommand.MUTE
+        FireButton.SOURCE -> RemoteCommand.SOURCE
         else -> null
     }
 
