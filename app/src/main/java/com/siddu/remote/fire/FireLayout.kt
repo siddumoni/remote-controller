@@ -73,7 +73,6 @@ data class FireLayout(val entries: List<FireEntry>) {
                     add(FireEntry(FireEntryKind.APP, it.packageName, it.packageName != FireApps.PRIME_VIDEO, it.label))
                 }
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.MUTE.name))
-                add(FireEntry(FireEntryKind.BUTTON, FireButton.SOURCE.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.PLAY_PAUSE.name))
                 add(FireEntry(FireEntryKind.BUTTON, FireButton.SLEEP.name))
                 for (b in listOf(

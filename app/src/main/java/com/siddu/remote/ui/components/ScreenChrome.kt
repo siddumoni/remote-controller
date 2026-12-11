@@ -38,22 +38,82 @@ import com.siddu.remote.ui.theme.Muted
 /** Which remote the main screen is showing. */
 enum class RemoteMode { TV, FIRE }
 
-/** Header of the single remote: title plus shortcuts to the Sharp TV settings and the Fire TV setup. */
+/**
+ * The header shared by both remotes. It sits outside the pager, so only the remote content slides;
+ * [progress] (0 = Sharp TV, 1 = Fire TV) drives the subtitle, accent colour and tab indicator live.
+ */
 @Composable
-fun RemoteHeader(onOpenSharp: () -> Unit, onOpenSetup: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+fun RemoteHeader(
+    progress: () -> Float,
+    onOpenSetup: () -> Unit,
+    onModeChange: (RemoteMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = lerp(Indigo, FireOrange, progress().coerceIn(0f, 1f))
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("SIDDU REMOTE", style = MaterialTheme.typography.titleLarge, color = Ink)
+                Box {
+                    val fire = progress() >= 0.5f
+                    Text(
+                        if (fire) "Fire TV Stick" else "Sharp TV",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Muted,
+                    )
+                }
+            }
+            TextButton(onClick = onOpenSetup) {
+                Text("Setup", style = MaterialTheme.typography.labelLarge, color = accent)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        ModeSwitch(progress, onModeChange)
+    }
+}
+
+/** Two-segment switch whose indicator follows the pager's swipe position. */
+@Composable
+fun ModeSwitch(progress: () -> Float, onModeChange: (RemoteMode) -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(24.dp)
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(shape)
+            .background(Color.White)
+            .border(1.dp, Hairline, shape)
+            .padding(4.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text("SIDDU REMOTE", style = MaterialTheme.typography.titleLarge, color = Ink)
-            Text("Fire TV + Sharp TV", style = MaterialTheme.typography.bodyMedium, color = Muted)
+        val segment = maxWidth / 2
+        Box(
+            Modifier
+                .offset { IntOffset((segment.roundToPx() * progress().coerceIn(0f, 1f)).toInt(), 0) }
+                .width(segment)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(20.dp))
+                .background(lerp(Indigo, FireOrange, progress().coerceIn(0f, 1f))),
+        )
+        Row(Modifier.fillMaxSize()) {
+            Segment("Sharp TV (IR)", 1f - progress().coerceIn(0f, 1f), Modifier.weight(1f)) { onModeChange(RemoteMode.TV) }
+            Segment("Fire TV (Wi-Fi)", progress().coerceIn(0f, 1f), Modifier.weight(1f)) { onModeChange(RemoteMode.FIRE) }
         }
-        TextButton(onClick = onOpenSharp) {
-            Text("Sharp TV", style = MaterialTheme.typography.labelLarge, color = FireOrange)
-        }
-        TextButton(onClick = onOpenSetup) {
-            Text("Setup", style = MaterialTheme.typography.labelLarge, color = FireOrange)
-        }
+    }
+}
+
+@Composable
+private fun Segment(label: String, selection: Float, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(20.dp))
+            .selectable(selected = selection > 0.5f, role = Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = lerp(Ink, Color.White, selection),
+        )
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.siddu.remote.ui.components.RemoteMode
 import com.siddu.remote.ui.screens.FireAppPickerScreen
 import com.siddu.remote.ui.screens.FireCustomizeScreen
 import com.siddu.remote.ui.screens.FireScreen
@@ -35,6 +36,7 @@ fun RemoteApp(
     fireViewModel: FireViewModel = viewModel(),
 ) {
     var screen by rememberSaveable { mutableStateOf(Screen.Remote) }
+    var mode by rememberSaveable { mutableStateOf(RemoteMode.TV) }
 
     val hardware by viewModel.hardware.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -65,31 +67,61 @@ fun RemoteApp(
     Crossfade(targetState = screen, animationSpec = tween(180), label = "screen") { current ->
         when (current) {
             Screen.Remote -> {
-                com.siddu.remote.ui.theme.FireTheme {
-                    androidx.compose.foundation.layout.Column(
-                        androidx.compose.ui.Modifier
-                            .fillMaxSize()
-                            .background(Color.White)
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
-                    ) {
-                        com.siddu.remote.ui.components.RemoteHeader(
-                            onOpenSharp = { screen = Screen.Settings },
-                            onOpenSetup = { screen = Screen.FireSetup },
-                        )
-                        FireScreen(
-                            layout = fireLayout,
-                            endpoint = fireEndpoint,
-                            event = fireEvent,
-                            onPress = fireViewModel::press,
-                            onLaunch = fireViewModel::launch,
-                            keyboardShown = keyboardShown,
-                            onPollKeyboard = fireViewModel::pollKeyboard,
-                            paired = firePaired,
-                            onWarmUp = fireViewModel::warmUp,
-                            onTextChange = fireViewModel::onTextChanged,
-                            onEnter = fireViewModel::enter,
-                            onTypingReset = fireViewModel::typingReset,
-                        )
+                // Swipe left for the Fire TV remote, right for the Sharp TV remote.
+                val pager = androidx.compose.foundation.pager.rememberPagerState(
+                    initialPage = if (mode == RemoteMode.FIRE) 1 else 0,
+                ) { 2 }
+                androidx.compose.runtime.LaunchedEffect(mode) {
+                    val target = if (mode == RemoteMode.FIRE) 1 else 0
+                    if (pager.currentPage != target) pager.animateScrollToPage(target)
+                }
+                androidx.compose.runtime.LaunchedEffect(pager) {
+                    androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect {
+                        mode = if (it == 1) RemoteMode.FIRE else RemoteMode.TV
+                    }
+                }
+                val progress = { (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f) }
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier
+                        .fillMaxSize()
+                        .background(Color.White)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+                ) {
+                    com.siddu.remote.ui.components.RemoteHeader(
+                        progress = progress,
+                        onOpenSetup = { screen = if (progress() >= 0.5f) Screen.FireSetup else Screen.Settings },
+                        onModeChange = { mode = it },
+                    )
+                    androidx.compose.foundation.pager.HorizontalPager(
+                        state = pager,
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    ) { page ->
+                        if (page == 0) {
+                            RemoteScreen(
+                                hardware = hardware,
+                                profile = profile,
+                                layout = tvLayout,
+                                event = event,
+                                onKey = viewModel::press,
+                            )
+                        } else {
+                            com.siddu.remote.ui.theme.FireTheme {
+                                FireScreen(
+                                    layout = fireLayout,
+                                    endpoint = fireEndpoint,
+                                    event = fireEvent,
+                                    onPress = fireViewModel::press,
+                                    onLaunch = fireViewModel::launch,
+                                    keyboardShown = keyboardShown,
+                                    onPollKeyboard = fireViewModel::pollKeyboard,
+                                    paired = firePaired,
+                                    onWarmUp = fireViewModel::warmUp,
+                                    onTextChange = fireViewModel::onTextChanged,
+                                    onEnter = fireViewModel::enter,
+                                    onTypingReset = fireViewModel::typingReset,
+                                )
+                            }
+                        }
                     }
                 }
             }

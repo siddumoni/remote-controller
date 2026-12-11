@@ -19,7 +19,6 @@ object FireIcons {
         FireButton.VOLUME_UP -> R.drawable.ic_volume_up
         FireButton.VOLUME_DOWN -> R.drawable.ic_volume_down
         FireButton.MUTE -> R.drawable.ic_volume_off
-        FireButton.SOURCE -> R.drawable.ic_input
         FireButton.SLEEP -> R.drawable.ic_sleep
         FireButton.WAKE -> R.drawable.ic_wake
         FireButton.UP, FireButton.DOWN, FireButton.LEFT, FireButton.RIGHT, FireButton.OK -> null
