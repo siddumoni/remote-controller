@@ -192,7 +192,7 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
 
     fun enter() = controller.enter()
 
-    fun search(query: String, packageName: String?, label: String) = controller.search(query, packageName, label)
+    fun search(query: String, packageName: String, label: String) = controller.search(query, packageName, label)
 
     // --- Layout customization ---------------------------------------------------------------
 

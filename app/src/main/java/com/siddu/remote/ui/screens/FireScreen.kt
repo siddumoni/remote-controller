@@ -70,7 +70,7 @@ fun FireScreen(
     onTextChange: (String) -> Unit,
     onEnter: () -> Unit,
     onTypingReset: () -> Unit,
-    onSearch: (query: String, packageName: String?, label: String) -> Unit = { _, _, _ -> },
+    onSearch: (query: String, packageName: String, label: String) -> Unit = { _, _, _ -> },
 ) {
     if (endpoint.isNotEmpty()) {
         androidx.compose.runtime.LaunchedEffect(endpoint, paired) {
@@ -100,7 +100,7 @@ fun FireScreen(
         Spacer(Modifier.height(12.dp))
         TypingField(keyboardShown, onTextChange, onEnter, onTypingReset)
         Spacer(Modifier.height(10.dp))
-        SearchBox(
+        VoiceSearch(
             targets = layout.entries.filter { it.kind == com.siddu.remote.fire.FireEntryKind.APP }.map { it.key to it.title },
             onSearch = onSearch,
         )
@@ -284,36 +284,36 @@ private fun TypingField(
     )
 }
 
-/** Search on the TV without touching its on-screen keyboard: pick Fire TV search or an app, type, search. */
+/** Speak a search: the phone's speech recogniser turns it into text and the TV runs it inside the chosen app. */
 @Composable
-private fun SearchBox(targets: List<Pair<String, String>>, onSearch: (String, String?, String) -> Unit) {
-    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+private fun VoiceSearch(targets: List<Pair<String, String>>, onSearch: (String, String, String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var target by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val label = targets.firstOrNull { it.first == target }?.second ?: "Fire TV"
-    val go = { onSearch(query, target.takeIf { t -> targets.any { it.first == t } }, label) }
+    var problem by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val current = targets.firstOrNull { it.first == target } ?: targets.firstOrNull()
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val spoken = result.data
+            ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+            .orEmpty()
+        if (result.resultCode == android.app.Activity.RESULT_OK && spoken.isNotBlank() && current != null) {
+            problem = null
+            onSearch(spoken, current.first, current.second)
+        }
+    }
     androidx.compose.foundation.layout.Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        androidx.compose.material3.OutlinedTextField(
-            value = query,
-            onValueChange = { query = it.filter { c -> c >= ' ' }.take(com.siddu.remote.fire.FireSearch.MAX_QUERY) },
-            label = { Text("Search on TV") },
-            singleLine = true,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                imeAction = androidx.compose.ui.text.input.ImeAction.Search,
-            ),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { go() }),
-            modifier = Modifier.weight(1f),
-        )
         androidx.compose.foundation.layout.Box {
-            androidx.compose.material3.TextButton(onClick = { open = true }) { Text(label) }
+            androidx.compose.material3.TextButton(onClick = { open = true }, enabled = targets.isNotEmpty()) {
+                Text("Search in: ${current?.second ?: "no apps"}")
+            }
             androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text("Fire TV") },
-                    onClick = { target = null; open = false },
-                )
                 targets.forEach { (pkg, name) ->
                     androidx.compose.material3.DropdownMenuItem(
                         text = { Text(name) },
@@ -322,6 +322,27 @@ private fun SearchBox(targets: List<Pair<String, String>>, onSearch: (String, St
                 }
             }
         }
-        androidx.compose.material3.Button(onClick = { go() }, enabled = query.isNotBlank()) { Text("Search") }
+        androidx.compose.material3.FilledIconButton(
+            enabled = current != null,
+            onClick = {
+                val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(
+                        android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                    )
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Search ${current?.second}")
+                try {
+                    launcher.launch(intent)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    problem = "No voice input app found on this phone."
+                }
+            },
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(com.siddu.remote.R.drawable.ic_mic),
+                contentDescription = "Voice search",
+            )
+        }
     }
+    problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
 }

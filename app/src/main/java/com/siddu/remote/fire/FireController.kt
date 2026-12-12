@@ -98,8 +98,8 @@ class FireController(
         submit(onResult) { endpoint -> runTyping(endpoint, command, "Deleted") }
     }
 
-    /** Opens a search for [query] in [packageName], or in the Fire TV's own search when null. */
-    fun search(query: String, packageName: String?, label: String, onResult: (FireResult) -> Unit = {}) {
+    /** Opens a search for [query] inside [packageName]. */
+    fun search(query: String, packageName: String, label: String, onResult: (FireResult) -> Unit = {}) {
         val commands = FireSearch.commands(packageName, query)
         if (commands.isEmpty()) {
             onResult(FireResult.Failed("Type something to search for."))

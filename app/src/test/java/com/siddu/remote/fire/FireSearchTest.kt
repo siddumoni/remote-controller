@@ -7,32 +7,16 @@ import org.junit.Test
 
 class FireSearchTest {
     @Test
-    fun `youtube opens its results page with an encoded query`() {
-        val c = FireSearch.commands("com.amazon.firetv.youtube", "lo-fi & chill")
+    fun `an app search uses the search action with the quoted query and the package`() {
         assertEquals(
-            listOf("am start -a android.intent.action.VIEW -d 'https://www.youtube.com/results?search_query=lo-fi+%26+chill' -p com.amazon.firetv.youtube"),
-            c,
-        )
-    }
-
-    @Test
-    fun `global search tries two actions and quotes the query`() {
-        val c = FireSearch.commands(null, "it's")
-        assertEquals(2, c.size)
-        assertTrue(c.all { it.contains("-e query 'it'\\''s'") })
-    }
-
-    @Test
-    fun `other apps use the search action with their package`() {
-        assertEquals(
-            listOf("am start -a android.intent.action.SEARCH -e query 'news' -p in.startv.hotstar"),
-            FireSearch.commands("in.startv.hotstar", "news"),
+            listOf("am start -a android.intent.action.SEARCH -e query 'it'\\''s' -p com.amazon.firetv.youtube"),
+            FireSearch.commands("com.amazon.firetv.youtube", "it's"),
         )
     }
 
     @Test
     fun `blank queries and bad packages produce nothing`() {
-        assertTrue(FireSearch.commands(null, "  ").isEmpty())
+        assertTrue(FireSearch.commands("in.startv.hotstar", "  ").isEmpty())
         assertTrue(FireSearch.commands("bad pkg; rm -rf", "x").isEmpty())
     }
 
