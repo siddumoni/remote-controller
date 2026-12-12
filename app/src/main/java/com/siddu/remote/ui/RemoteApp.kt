@@ -119,6 +119,7 @@ fun RemoteApp(
                                     onTextChange = fireViewModel::onTextChanged,
                                     onEnter = fireViewModel::enter,
                                     onTypingReset = fireViewModel::typingReset,
+                                    onSearch = fireViewModel::search,
                                 )
                             }
                         }

@@ -52,7 +52,7 @@ class SharedPrefsSettingsRepository(context: Context) : SettingsRepository {
     companion object {
         const val PREFS_NAME = "siddu_remote_settings"
         private const val KEY_PROFILE = "profile"
-        private const val KEY_TV_LAYOUT = "tv_layout"
+        private const val KEY_TV_LAYOUT = "tv_layout_v2"
     }
 }
 

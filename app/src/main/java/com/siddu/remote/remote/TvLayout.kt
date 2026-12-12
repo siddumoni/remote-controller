@@ -95,7 +95,8 @@ data class TvLayout(val entries: List<TvEntry>) {
         val DEFAULT = TvLayout(
             listOf(
                 TvEntry(TvItem.POWER), TvEntry(TvItem.VOLUME), TvEntry(TvItem.MENU), TvEntry(TvItem.SETTINGS),
-                TvEntry(TvItem.SOURCE), TvEntry(TvItem.PAD), TvEntry(TvItem.BACK), TvEntry(TvItem.PLAY_PAUSE), TvEntry(TvItem.MUTE),
+                TvEntry(TvItem.SOURCE), TvEntry(TvItem.PAD), TvEntry(TvItem.MUTE),
+                TvEntry(TvItem.BACK, enabled = false), TvEntry(TvItem.PLAY_PAUSE, enabled = false),
                 TvEntry(TvItem.SWIPE, enabled = false),
             ),
         )

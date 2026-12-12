@@ -11,13 +11,13 @@ class TvLayoutTest {
     private val default = TvLayout.DEFAULT
 
     @Test
-    fun `default layout is the original remote plus Mute`() {
+    fun `default layout is power, volume, menu, settings, source, pad and mute`() {
         assertEquals(
             listOf(
                 TvBlock.PowerVolume(power = true, volume = true),
                 TvBlock.Buttons(listOf(TvItem.MENU, TvItem.SETTINGS, TvItem.SOURCE)),
                 TvBlock.Pad,
-                TvBlock.Buttons(listOf(TvItem.BACK, TvItem.PLAY_PAUSE, TvItem.MUTE)),
+                TvBlock.Buttons(listOf(TvItem.MUTE)),
             ),
             default.blocks(),
         )
