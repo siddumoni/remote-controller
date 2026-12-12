@@ -70,6 +70,7 @@ fun FireScreen(
     onTextChange: (String) -> Unit,
     onEnter: () -> Unit,
     onTypingReset: () -> Unit,
+    onSearch: (query: String, packageName: String?, label: String) -> Unit = { _, _, _ -> },
 ) {
     if (endpoint.isNotEmpty()) {
         androidx.compose.runtime.LaunchedEffect(endpoint, paired) {
@@ -98,6 +99,11 @@ fun FireScreen(
         FireStatusPanel(endpoint, event, paired)
         Spacer(Modifier.height(12.dp))
         TypingField(keyboardShown, onTextChange, onEnter, onTypingReset)
+        Spacer(Modifier.height(10.dp))
+        SearchBox(
+            targets = layout.entries.filter { it.kind == com.siddu.remote.fire.FireEntryKind.APP }.map { it.key to it.title },
+            onSearch = onSearch,
+        )
         Spacer(Modifier.height(18.dp))
 
         val blocks = FireGrid.blocks(layout)
@@ -276,4 +282,46 @@ private fun TypingField(
             .fillMaxWidth()
             .focusRequester(focus),
     )
+}
+
+/** Search on the TV without touching its on-screen keyboard: pick Fire TV search or an app, type, search. */
+@Composable
+private fun SearchBox(targets: List<Pair<String, String>>, onSearch: (String, String?, String) -> Unit) {
+    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    var target by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val label = targets.firstOrNull { it.first == target }?.second ?: "Fire TV"
+    val go = { onSearch(query, target.takeIf { t -> targets.any { it.first == t } }, label) }
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.OutlinedTextField(
+            value = query,
+            onValueChange = { query = it.filter { c -> c >= ' ' }.take(com.siddu.remote.fire.FireSearch.MAX_QUERY) },
+            label = { Text("Search on TV") },
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+            ),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { go() }),
+            modifier = Modifier.weight(1f),
+        )
+        androidx.compose.foundation.layout.Box {
+            androidx.compose.material3.TextButton(onClick = { open = true }) { Text(label) }
+            androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("Fire TV") },
+                    onClick = { target = null; open = false },
+                )
+                targets.forEach { (pkg, name) ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(name) },
+                        onClick = { target = pkg; open = false },
+                    )
+                }
+            }
+        }
+        androidx.compose.material3.Button(onClick = { go() }, enabled = query.isNotBlank()) { Text("Search") }
+    }
 }

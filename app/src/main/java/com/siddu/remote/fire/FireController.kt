@@ -98,6 +98,30 @@ class FireController(
         submit(onResult) { endpoint -> runTyping(endpoint, command, "Deleted") }
     }
 
+    /** Opens a search for [query] in [packageName], or in the Fire TV's own search when null. */
+    fun search(query: String, packageName: String?, label: String, onResult: (FireResult) -> Unit = {}) {
+        val commands = FireSearch.commands(packageName, query)
+        if (commands.isEmpty()) {
+            onResult(FireResult.Failed("Type something to search for."))
+            return
+        }
+        submit(onResult) { endpoint ->
+            var last: FireResult = FireResult.Failed("The Fire TV could not open a search.")
+            for (command in commands) {
+                when (val outcome = shell.run(endpoint, command)) {
+                    is ShellOutcome.Error -> return@submit outcome.result
+                    is ShellOutcome.Ok ->
+                        if (outcome.exitCode == 0 && FireSearch.started(outcome.output)) {
+                            return@submit FireResult.Done("Searching $label for \"${FireSearch.sanitize(query)}\"")
+                        } else {
+                            last = FireResult.Failed("$label has no search that opens this way: ${outcome.output.trim().take(120)}")
+                        }
+                }
+            }
+            last
+        }
+    }
+
     fun enter(onResult: (FireResult) -> Unit = {}) {
         submit(onResult) { endpoint -> runTyping(endpoint, FireText.enterCommand(), "Sent Enter") }
     }
