@@ -14,7 +14,8 @@ class FireLayoutTest {
     @Test
     fun `default layout has the pad, the common keys and the app hotkeys`() {
         val ids = default.entries.map { it.id }
-        assertEquals("PAD:pad", ids.first())
+        assertEquals("SWIPE:swipe", ids.first())
+        assertTrue("PAD:pad" in ids)
         assertTrue("BUTTON:HOME" in ids && "BUTTON:BACK" in ids && "BUTTON:VOLUME_UP" in ids)
         assertTrue("APP:com.amazon.firetv.youtube" in ids)
         assertTrue(default.entries.any { it.kind == FireEntryKind.APP && it.label == "Hotstar" })
@@ -22,21 +23,33 @@ class FireLayoutTest {
     }
 
     @Test
-    fun `volume, rewind, fast forward, wake, menu and Prime Video are off by default`() {
+    fun `only the chosen buttons are on by default, in order`() {
+        assertEquals(
+            listOf(
+                "SWIPE:swipe", "BUTTON:BACK", "BUTTON:HOME", "BUTTON:SETTINGS",
+                "APP:com.amazon.firetv.youtube", "APP:in.startv.hotstar",
+                "BUTTON:SLEEP", "BUTTON:REWIND", "BUTTON:PLAY_PAUSE", "BUTTON:FAST_FORWARD",
+            ),
+            default.visible.map { it.id },
+        )
+    }
+
+    @Test
+    fun `power, mute, volume, wake, menu, the d-pad and Prime Video are off by default`() {
         val off = default.entries.filter { !it.enabled }.map { it.id }.toSet()
         assertEquals(
             setOf(
-                "APP:com.amazon.avod", "BUTTON:VOLUME_UP", "BUTTON:VOLUME_DOWN",
-                "BUTTON:REWIND", "BUTTON:FAST_FORWARD", "BUTTON:WAKE", "BUTTON:MENU",
+                "PAD:pad", "APP:com.amazon.avod", "BUTTON:POWER", "BUTTON:MUTE", "BUTTON:VOLUME_UP",
+                "BUTTON:VOLUME_DOWN", "BUTTON:WAKE", "BUTTON:MENU",
             ),
             off,
         )
     }
 
     @Test
-    fun `mute and the swipe pad are on by default, prime video is off`() {
+    fun `the swipe pad is on by default and the d-pad is off, prime video is off`() {
         val visible = default.visible.map { it.id }
-        assertTrue("BUTTON:MUTE" in visible && "SWIPE:swipe" in visible && "PAD:pad" in visible)
+        assertTrue("SWIPE:swipe" in visible && "PAD:pad" !in visible)
         assertFalse("APP:com.amazon.avod" in visible)
         assertTrue(default.entries.any { it.id == "APP:com.amazon.avod" })
     }
@@ -180,8 +193,8 @@ class FireLayoutTest {
     }
 
     @Test
-    fun `power is on by default and old layouts gain it`() {
-        assertTrue("BUTTON:POWER" in default.visible.map { it.id })
+    fun `power is off by default and old layouts gain it`() {
+        assertFalse("BUTTON:POWER" in default.visible.map { it.id })
         val old = "PAD\tpad\t1\t\nBUTTON\tHOME\t1\t\nBUTTON\tBACK\t0\t"
         val migrated = FireLayout.deserialize(old)
         assertEquals(listOf("PAD:pad", "BUTTON:POWER", "BUTTON:HOME", "BUTTON:BACK"), migrated.entries.map { it.id })
