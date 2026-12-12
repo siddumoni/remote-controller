@@ -9,9 +9,9 @@ adb shell wm density 420
 adb shell am start -n com.siddu.remote/.MainActivity
 sleep 6
 adb exec-out screencap -p > "$out/1-sharp-tv.png"
-adb shell input tap 760 450   # "Fire TV (Wi-Fi)" tab
+adb shell input tap 780 305   # "Fire TV (Wi-Fi)" tab
 sleep 3
 adb exec-out screencap -p > "$out/2-fire-tv.png"
-adb shell input swipe 540 1700 540 600 300
+adb shell input swipe 540 1600 540 500 300
 sleep 2
 adb exec-out screencap -p > "$out/3-fire-tv-scrolled.png"
