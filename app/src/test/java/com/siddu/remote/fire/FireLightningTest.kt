@@ -187,9 +187,9 @@ class FireLightningTest {
         assertFalse("192.168.1.20" in hosts)
         assertTrue(FireDiscovery.hostsAround("nonsense").isEmpty())
         val big = FireDiscovery.hostsIn("192.168.2.20", 23)
-        assertEquals(510, big.size)
+        assertEquals(509, big.size)
         assertTrue("192.168.3.7" in big && "192.168.2.20" !in big && "192.168.2.0" !in big)
-        assertEquals(1022, FireDiscovery.hostsIn("10.0.5.9", 16).size)
+        assertEquals(1021, FireDiscovery.hostsIn("10.0.5.9", 16).size)
         assertTrue(FireDiscovery.hostsIn("x.y", 24).isEmpty())
     }
 
