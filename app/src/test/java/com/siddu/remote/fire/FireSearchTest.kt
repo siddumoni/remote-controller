@@ -9,9 +9,20 @@ class FireSearchTest {
     @Test
     fun `an app search uses the search action with the quoted query and the package`() {
         assertEquals(
-            listOf("am start -a android.intent.action.SEARCH -e query 'it'\\''s' -p com.amazon.firetv.youtube"),
-            FireSearch.commands("com.amazon.firetv.youtube", "it's"),
+            listOf("am start -a android.intent.action.SEARCH -e query 'it'\\''s' -p in.startv.hotstar"),
+            FireSearch.commands("in.startv.hotstar", "it's"),
         )
+    }
+
+    @Test
+    fun `youtube tries the alexa deep link first, then media search, then search`() {
+        val c = FireSearch.commands("com.amazon.firetv.youtube", "lo-fi & chill")
+        assertEquals(3, c.size)
+        assertEquals(
+            "am start -a android.intent.action.VIEW -d 'youtube://search?query=lo-fi+%26+chill&isVoice=true' -p com.amazon.firetv.youtube",
+            c[0],
+        )
+        assertTrue(c[1].contains("MEDIA_PLAY_FROM_SEARCH") && c[2].contains("action.SEARCH"))
     }
 
     @Test
