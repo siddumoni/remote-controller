@@ -16,7 +16,7 @@ echo "${PERMISSIONS:-  (none)}"
 # INTERNET + ACCESS_LOCAL_NETWORK: ADB over the home Wi-Fi (Fire TV). No server on the internet is contacted.
 # The last entry is AndroidX Core's signature-level permission scoped to this package; it protects
 # non-exported dynamic receivers and grants no access to anything outside the app.
-ALLOWED='android.permission.TRANSMIT_IR|android.permission.INTERNET|android.permission.ACCESS_LOCAL_NETWORK|com\.siddu\.remote\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+ALLOWED='android.permission.TRANSMIT_IR|android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE|android.permission.ACCESS_LOCAL_NETWORK|com\.siddu\.remote\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 UNEXPECTED="$(echo "$PERMISSIONS" | grep -oE "name='[^']+'" | sed "s/name='//; s/'//" | grep -vxE "$ALLOWED" || true)"
 
 if [ -n "$UNEXPECTED" ]; then

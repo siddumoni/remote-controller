@@ -34,7 +34,7 @@ class AppGraph(
 ) {
     val registry = CommandRegistry(SharpProfiles.all, SharpProfiles.DEFAULT)
     val controller = RemoteController(transmitter, registry, settings, executor)
-    val fireController = FireController(fireShell, fireSettings, fireExecutor, fireLightning, newTransmitExecutor("fire-lightning"))
+    val fireController = FireController(fireShell, fireSettings, fireExecutor, fireLightning, newTransmitExecutor("fire-lightning"), com.siddu.remote.fire.FireDiscovery::scan)
 
     companion object {
         fun newTransmitExecutor(name: String): Executor = Executors.newSingleThreadExecutor { runnable ->
@@ -46,6 +46,11 @@ class AppGraph(
 class SidduRemoteApp : Application() {
 
     val graph: AppGraph by lazy { AppGraph(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        com.siddu.remote.fire.WifiBinder.start(this)
+    }
 
     companion object {
         @Volatile

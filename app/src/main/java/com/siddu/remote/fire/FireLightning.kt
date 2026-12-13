@@ -239,6 +239,8 @@ class MockLightningApi(
     @Volatile var verifyResult: LightningResult = LightningResult.Ok("""{"description":"tok123"}"""),
 ) : LightningApi {
     val commands = java.util.concurrent.CopyOnWriteArrayList<LightningCommand>()
+    val hosts = java.util.concurrent.CopyOnWriteArrayList<String>()
+    @Volatile var reachable: (String) -> Boolean = { true }
     val wakes = java.util.concurrent.atomic.AtomicInteger(0)
     val pinsShown = java.util.concurrent.CopyOnWriteArrayList<String>()
 
@@ -255,6 +257,8 @@ class MockLightningApi(
 
     override fun send(host: String, token: String, command: LightningCommand): LightningResult {
         commands.add(command)
+        hosts.add(host)
+        if (!reachable(host)) return LightningResult.Unreachable("no route to $host")
         return respond(command)
     }
 }

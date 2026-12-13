@@ -7,6 +7,7 @@
     <!-- Fire TV remote: ADB over the home Wi-Fi network only. The app contacts no server on the
          internet. Android 17 additionally requires a runtime "local network" permission. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- Not required so the app can install everywhere and report "no IR hardware" honestly. -->

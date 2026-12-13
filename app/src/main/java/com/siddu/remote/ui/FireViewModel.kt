@@ -52,6 +52,7 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     val paired: StateFlow<Boolean> = _paired.asStateFlow()
 
     init {
+        controller.onEndpointChanged = { _endpoint.value = it }
         viewModelScope.launch(Dispatchers.IO) {
             _layout.value = settings.layout()
             _endpoint.value = settings.endpoint().orEmpty()
@@ -165,13 +166,22 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     private val _keyboard = MutableStateFlow(false)
     val keyboardShown: StateFlow<Boolean> = _keyboard.asStateFlow()
     private var typed = ""
+    private var agree = 0
     private var typingJob: kotlinx.coroutines.Job? = null
 
     fun warmUp() = controller.warmUp()
 
     fun pollKeyboard() {
         if (_endpoint.value.isEmpty()) return
-        controller.keyboardShown { shown -> if (shown != null) _keyboard.value = shown }
+        controller.keyboardShown { shown ->
+            if (shown == null) return@keyboardShown
+            // The check flips now and then for a poll or two (the TV's input service reports stale
+            // state). Acting on every flip popped the phone keyboard open and shut, cleared what
+            // was typed and shifted the layout under the finger, so a change must hold for several polls.
+            val next = KeyboardDebounce.next(_keyboard.value, shown, agree)
+            agree = next.second
+            _keyboard.value = next.first
+        }
     }
 
     fun onTextChanged(current: String) {

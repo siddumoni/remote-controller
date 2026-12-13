@@ -21,6 +21,7 @@ class FireController(
     private val executor: Executor,
     private val lightning: LightningApi = LightningApi.None,
     lightningExecutor: Executor = executor,
+    private val discover: () -> List<String> = { emptyList() },
 ) {
     /** One serial queue. Official-API keys and ADB work use separate lanes so slow ADB never delays a key press. */
     private class Lane(val executor: Executor) {
@@ -30,6 +31,10 @@ class FireController(
     private val adbLane = Lane(executor)
     private val lightningLane = Lane(lightningExecutor)
     @Volatile private var lastAdbFailure = 0L
+    @Volatile private var lastRelocate = 0L
+
+    /** Called with the new address when the Fire TV was found again under a different IP. */
+    @Volatile var onEndpointChanged: ((String) -> Unit)? = null
     @Volatile private var lastFastCheck = 0L
     private val lock = Any()
     private var seq = 0L
@@ -224,7 +229,17 @@ class FireController(
         val task = Runnable {
             val result: FireResult = try {
                 val endpoint = FireEndpoint.parse(settings.endpoint())
-                if (endpoint == null) FireResult.NotConfigured else work(endpoint)
+                if (endpoint == null) {
+                    FireResult.NotConfigured
+                } else {
+                    val first = work(endpoint)
+                    if (first is FireResult.Unreachable && lane === adbLane) {
+                        val moved = relocate(endpoint)
+                        if (moved != null) work(moved) else first
+                    } else {
+                        first
+                    }
+                }
             } catch (t: Throwable) {
                 FireResult.Failed(t.message ?: t.javaClass.simpleName)
             } finally {
@@ -242,6 +257,38 @@ class FireController(
             publish(result)
             safeCall(onResult, result)
         }
+    }
+
+    /**
+     * The router can hand the Fire TV a new address (reboot, lease expiry), so the saved IP goes stale
+     * and every press fails. Scan the Wi-Fi, pick the device that still accepts our pairing (or the
+     * only candidate), save its address and return it. Rate limited so a TV that is simply off does
+     * not trigger scan after scan.
+     */
+    private fun relocate(old: FireEndpoint): FireEndpoint? {
+        val now = System.currentTimeMillis()
+        if (now - lastRelocate < RELOCATE_COOLDOWN_MS) return null
+        lastRelocate = now
+        val candidates = try {
+            discover().filter { it != old.host }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        if (candidates.isEmpty()) return null
+        val token = settings.token()
+        val host = when {
+            candidates.size == 1 -> candidates[0]
+            token != null -> candidates.firstOrNull { lightning.awaitReady(it, 1_500) } ?: return null
+            else -> return null
+        }
+        val moved = FireEndpoint.parse(host) ?: return null
+        settings.setEndpoint(moved.toString())
+        lightning.reset()
+        try {
+            onEndpointChanged?.invoke(moved.toString())
+        } catch (_: Throwable) {
+        }
+        return moved
     }
 
     /** Keeps the secure connection to the Fire TV open so the next key press needs no new handshake. */
@@ -313,6 +360,14 @@ class FireController(
             }
             is LightningResult.Failed -> FireResult.Failed("Fire TV answered ${result.code}")
             is LightningResult.Unreachable -> {
+                // The saved address may be stale: look for the TV again and retry once.
+                val moved = relocate(endpoint)
+                if (moved != null) {
+                    lightning.wake(moved.host)
+                    lightning.awaitReady(moved.host, READY_WAIT_MS)
+                    val again = lightning.send(moved.host, token, command)
+                    if (again is LightningResult.Ok) return FireResult.Done("Sent ${button.label} (Fire TV found at ${moved.host})")
+                }
                 // Last resort: ADB, if it happens to be set up.
                 val fallback = shell.send(endpoint, "input keyevent ${button.keyCode}")
                 if (fallback is ShellOutcome.Ok && fallback.exitCode == 0) {
@@ -430,6 +485,7 @@ class FireController(
         private const val FAST_CHECK_MS = 60_000L
         private const val ADB_RETRY_MS = 60_000L
         private const val READY_WAIT_MS = 5_000L
+        private const val RELOCATE_COOLDOWN_MS = 20_000L
         const val MAX_QUEUED_REPEATS = 3
         private const val PING = "siddu-remote-ok"
         private val LAUNCH_CATEGORIES = listOf("android.intent.category.LAUNCHER", "android.intent.category.LEANBACK_LAUNCHER")
