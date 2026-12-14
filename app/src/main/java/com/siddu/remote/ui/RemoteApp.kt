@@ -14,6 +14,7 @@ import com.siddu.remote.ui.components.RemoteMode
 import com.siddu.remote.ui.screens.FireAppPickerScreen
 import com.siddu.remote.ui.screens.FireCustomizeScreen
 import com.siddu.remote.ui.screens.FireScreen
+import com.siddu.remote.ui.screens.WidgetButtonsScreen
 import com.siddu.remote.ui.screens.FireSetupScreen
 import com.siddu.remote.ui.screens.IrTestScreen
 import androidx.compose.foundation.layout.fillMaxSize
