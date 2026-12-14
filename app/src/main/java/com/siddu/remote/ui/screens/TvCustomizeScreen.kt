@@ -44,7 +44,7 @@ fun TvCustomizeScreen(
     ) {
         ScreenHeader("Customize Sharp TV", onBack)
         Text(
-            "Switch buttons on or off and use the arrows to reorder them. The home-screen widget keeps its fixed layout.",
+            "Switch buttons on or off and use the arrows to reorder them. The Sharp TV widget has its own settings.",
             style = MaterialTheme.typography.bodyMedium,
             color = Muted,
         )

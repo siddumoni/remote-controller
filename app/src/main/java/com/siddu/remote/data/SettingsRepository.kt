@@ -16,6 +16,10 @@ interface SettingsRepository {
 
     fun tvLayout(): com.siddu.remote.remote.TvLayout
     fun setTvLayout(layout: com.siddu.remote.remote.TvLayout)
+
+    /** Names of Sharp TV widget buttons the user hid. */
+    fun widgetHidden(): Set<String>
+    fun setWidgetHidden(hidden: Set<String>)
 }
 
 /** SharedPreferences-backed implementation; a tiny file, no extra dependency, safe to read from a receiver. */
@@ -49,7 +53,14 @@ class SharedPrefsSettingsRepository(context: Context) : SettingsRepository {
         prefs.edit().putString(KEY_TV_LAYOUT, layout.serialize()).apply()
     }
 
+    override fun widgetHidden(): Set<String> = prefs.getStringSet(KEY_WIDGET_HIDDEN, emptySet()).orEmpty().toSet()
+
+    override fun setWidgetHidden(hidden: Set<String>) {
+        prefs.edit().putStringSet(KEY_WIDGET_HIDDEN, hidden.toSet()).apply()
+    }
+
     companion object {
+        private const val KEY_WIDGET_HIDDEN = "widget_hidden_v1"
         const val PREFS_NAME = "siddu_remote_settings"
         private const val KEY_PROFILE = "profile"
         private const val KEY_TV_LAYOUT = "tv_layout_v2"
@@ -82,5 +93,14 @@ class InMemorySettingsRepository : SettingsRepository {
 
     override fun setTvLayout(layout: com.siddu.remote.remote.TvLayout) {
         tv = layout
+    }
+
+    @Volatile
+    private var hidden: Set<String> = emptySet()
+
+    override fun widgetHidden(): Set<String> = hidden
+
+    override fun setWidgetHidden(hidden: Set<String>) {
+        this.hidden = hidden.toSet()
     }
 }

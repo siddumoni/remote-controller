@@ -53,6 +53,7 @@ fun SettingsScreen(
     onOpenCalibration: () -> Unit,
     onOpenFireSetup: () -> Unit,
     onOpenTvCustomize: () -> Unit,
+    onOpenWidgetCustomize: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
@@ -119,6 +120,9 @@ fun SettingsScreen(
             )
             Button(onClick = onOpenTvCustomize, modifier = Modifier.fillMaxWidth()) {
                 Text("Customize Sharp TV buttons")
+            }
+            OutlinedButton(onClick = onOpenWidgetCustomize, modifier = Modifier.fillMaxWidth()) {
+                Text("Customize Sharp TV widget")
             }
         }
 

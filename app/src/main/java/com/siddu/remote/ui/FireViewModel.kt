@@ -35,6 +35,9 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     private val _layout = MutableStateFlow(FireLayout.DEFAULT)
     val layout: StateFlow<FireLayout> = _layout.asStateFlow()
 
+    private val _widgetLayout = MutableStateFlow(FireLayout.DEFAULT)
+    val widgetLayout: StateFlow<FireLayout> = _widgetLayout.asStateFlow()
+
     private val _endpoint = MutableStateFlow("")
     val endpoint: StateFlow<String> = _endpoint.asStateFlow()
 
@@ -55,6 +58,7 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
         controller.onEndpointChanged = { _endpoint.value = it }
         viewModelScope.launch(Dispatchers.IO) {
             _layout.value = settings.layout()
+            _widgetLayout.value = settings.widgetLayout()
             _endpoint.value = settings.endpoint().orEmpty()
             _fast.value = controller.isFastOn()
             _paired.value = controller.isPaired()
@@ -215,6 +219,24 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     fun addApp(packageName: String, label: String) = edit { it.withApp(packageName, label) }
 
     fun resetLayout() = edit { FireLayout.DEFAULT }
+
+    fun toggleWidget(id: String) = editWidget { it.toggled(id) }
+
+    fun moveWidget(id: String, delta: Int) = editWidget { it.moved(id, delta) }
+
+    fun removeWidgetApp(id: String) = editWidget { it.without(id) }
+
+    fun resetWidget() = editWidget { FireLayout.DEFAULT }
+
+    private fun editWidget(transform: (FireLayout) -> FireLayout) {
+        val updated = transform(_widgetLayout.value)
+        if (updated == _widgetLayout.value) return
+        _widgetLayout.value = updated
+        viewModelScope.launch(Dispatchers.IO) {
+            settings.setWidgetLayout(updated)
+            FireWidgetProvider.refreshAll(app)
+        }
+    }
 
     private fun edit(transform: (FireLayout) -> FireLayout) {
         val updated = transform(_layout.value)

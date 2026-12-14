@@ -45,6 +45,7 @@ fun FireSetupScreen(
     message: String?,
     onSaveAndTest: (String) -> Unit,
     onCustomize: () -> Unit,
+    onCustomizeWidget: () -> Unit,
     found: List<String>,
     scanning: Boolean,
     paired: Boolean,
@@ -194,12 +195,15 @@ fun FireSetupScreen(
         SectionCard("Customize") {
             Text(
                 "Choose which buttons you want, reorder them, and add hotkeys for apps like YouTube or Hotstar. " +
-                    "The Fire TV widget uses the same layout.",
+                    "The Fire TV widget has its own layout.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Muted,
             )
             OutlinedButton(onClick = onCustomize, modifier = Modifier.fillMaxWidth()) {
                 Text("Customize Fire TV remote")
+            }
+            OutlinedButton(onClick = onCustomizeWidget, modifier = Modifier.fillMaxWidth()) {
+                Text("Customize Fire TV widget")
             }
         }
 

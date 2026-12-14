@@ -98,10 +98,28 @@ class RemoteWidgetProvider : AppWidgetProvider() {
 
         fun buildViews(context: Context): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_remote)
+            val hidden = try {
+                SidduRemoteApp.graph(context).settings.widgetHidden()
+            } catch (_: Throwable) {
+                emptySet()
+            }
             for (entry in WidgetButtons.all) {
                 views.setOnClickPendingIntent(entry.viewId, pendingIntentFor(context, entry.command))
+                views.setViewVisibility(
+                    entry.viewId,
+                    if (entry.command.name in hidden) android.view.View.GONE else android.view.View.VISIBLE,
+                )
             }
             return views
+        }
+
+        /** Re-renders every placed Sharp TV widget, e.g. after buttons were hidden or shown. */
+        fun refreshAll(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(android.content.ComponentName(context, RemoteWidgetProvider::class.java))
+            if (ids.isEmpty()) return
+            val views = buildViews(context)
+            for (id in ids) manager.updateAppWidget(id, views)
         }
     }
 }

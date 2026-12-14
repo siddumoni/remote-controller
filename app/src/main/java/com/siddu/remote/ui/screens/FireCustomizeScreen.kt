@@ -43,9 +43,11 @@ fun FireCustomizeScreen(
     onToggle: (String) -> Unit,
     onMove: (String, Int) -> Unit,
     onRemove: (String) -> Unit,
-    onAddApp: () -> Unit,
+    onAddApp: (() -> Unit)?,
     onReset: () -> Unit,
     onBack: () -> Unit,
+    title: String = "Customize Fire TV",
+    description: String = "Switch buttons on or off and use the arrows to reorder. Changes apply to the app screen.",
 ) {
     Column(
         modifier = Modifier
@@ -56,9 +58,9 @@ fun FireCustomizeScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenHeader("Customize Fire TV", onBack)
+        ScreenHeader(title, onBack)
         Text(
-            "Switch buttons on or off and use the arrows to reorder. Changes apply to the app and the Fire TV widget straight away.",
+            description,
             style = MaterialTheme.typography.bodyMedium,
             color = Muted,
         )
@@ -76,7 +78,9 @@ fun FireCustomizeScreen(
             }
         }
 
-        Button(onClick = onAddApp, modifier = Modifier.fillMaxWidth()) { Text("Add app hotkey") }
+        if (onAddApp != null) {
+            Button(onClick = onAddApp, modifier = Modifier.fillMaxWidth()) { Text("Add app hotkey") }
+        }
         OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) { Text("Reset to default layout") }
     }
 }

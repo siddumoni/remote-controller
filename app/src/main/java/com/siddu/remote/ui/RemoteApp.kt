@@ -28,7 +28,7 @@ import com.siddu.remote.ui.screens.RemoteScreen
 import com.siddu.remote.ui.screens.SettingsScreen
 import com.siddu.remote.ui.screens.TvCustomizeScreen
 
-enum class Screen { Remote, Settings, IrTest, TvCustomize, FireSetup, FireCustomize, FireApps }
+enum class Screen { Remote, Settings, IrTest, TvCustomize, FireSetup, FireCustomize, FireApps, SharpWidget, FireWidget }
 
 @Composable
 fun RemoteApp(
@@ -54,11 +54,13 @@ fun RemoteApp(
     val fireFound by fireViewModel.found.collectAsStateWithLifecycle()
     val fireScanning by fireViewModel.scanning.collectAsStateWithLifecycle()
     val fireApps by fireViewModel.apps.collectAsStateWithLifecycle()
+    val fireWidgetLayout by fireViewModel.widgetLayout.collectAsStateWithLifecycle()
+    val widgetHidden by viewModel.widgetHidden.collectAsStateWithLifecycle()
 
     BackHandler(enabled = screen != Screen.Remote) {
         screen = when (screen) {
-            Screen.IrTest, Screen.TvCustomize -> Screen.Settings
-            Screen.FireCustomize -> Screen.FireSetup
+            Screen.IrTest, Screen.TvCustomize, Screen.SharpWidget -> Screen.Settings
+            Screen.FireCustomize, Screen.FireWidget -> Screen.FireSetup
             Screen.FireApps -> Screen.FireCustomize
             else -> Screen.Remote
         }
@@ -135,6 +137,7 @@ fun RemoteApp(
                 onOpenCalibration = { screen = Screen.IrTest },
                 onOpenFireSetup = { screen = Screen.FireSetup },
                 onOpenTvCustomize = { screen = Screen.TvCustomize },
+                onOpenWidgetCustomize = { screen = Screen.SharpWidget },
                 onBack = { screen = Screen.Remote },
             )
 
@@ -168,6 +171,7 @@ fun RemoteApp(
                 message = fireMessage,
                 onSaveAndTest = fireViewModel::saveAndTest,
                 onCustomize = { screen = Screen.FireCustomize },
+                onCustomizeWidget = { screen = Screen.FireWidget },
                 found = fireFound,
                 scanning = fireScanning,
                 paired = firePaired,
@@ -190,6 +194,25 @@ fun RemoteApp(
                 onAddApp = { screen = Screen.FireApps },
                 onReset = fireViewModel::resetLayout,
                 onBack = { screen = Screen.FireSetup },
+            ) }
+
+            Screen.SharpWidget -> WidgetButtonsScreen(
+                hidden = widgetHidden,
+                onToggle = viewModel::toggleWidgetButton,
+                onReset = viewModel::resetWidgetButtons,
+                onBack = { screen = Screen.Settings },
+            )
+
+            Screen.FireWidget -> com.siddu.remote.ui.theme.FireTheme { FireCustomizeScreen(
+                layout = fireWidgetLayout,
+                onToggle = fireViewModel::toggleWidget,
+                onMove = fireViewModel::moveWidget,
+                onRemove = fireViewModel::removeWidgetApp,
+                onAddApp = null,
+                onReset = fireViewModel::resetWidget,
+                onBack = { screen = Screen.FireSetup },
+                title = "Customize Fire TV widget",
+                description = "Choose the buttons and order for the Fire TV home-screen widget. The widget always includes a D-pad.",
             ) }
 
             Screen.FireApps -> com.siddu.remote.ui.theme.FireTheme { FireAppPickerScreen(
