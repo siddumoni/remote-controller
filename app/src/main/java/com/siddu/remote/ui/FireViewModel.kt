@@ -35,6 +35,9 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     private val _layout = MutableStateFlow(FireLayout.DEFAULT)
     val layout: StateFlow<FireLayout> = _layout.asStateFlow()
 
+    private val _widgetLayout = MutableStateFlow(FireLayout.DEFAULT)
+    val widgetLayout: StateFlow<FireLayout> = _widgetLayout.asStateFlow()
+
     private val _endpoint = MutableStateFlow("")
     val endpoint: StateFlow<String> = _endpoint.asStateFlow()
 
@@ -52,8 +55,10 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     val paired: StateFlow<Boolean> = _paired.asStateFlow()
 
     init {
+        controller.onEndpointChanged = { _endpoint.value = it }
         viewModelScope.launch(Dispatchers.IO) {
             _layout.value = settings.layout()
+            _widgetLayout.value = settings.widgetLayout()
             _endpoint.value = settings.endpoint().orEmpty()
             _fast.value = controller.isFastOn()
             _paired.value = controller.isPaired()
@@ -165,13 +170,22 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     private val _keyboard = MutableStateFlow(false)
     val keyboardShown: StateFlow<Boolean> = _keyboard.asStateFlow()
     private var typed = ""
+    private var agree = 0
     private var typingJob: kotlinx.coroutines.Job? = null
 
     fun warmUp() = controller.warmUp()
 
     fun pollKeyboard() {
         if (_endpoint.value.isEmpty()) return
-        controller.keyboardShown { shown -> if (shown != null) _keyboard.value = shown }
+        controller.keyboardShown { shown ->
+            if (shown == null) return@keyboardShown
+            // The check flips now and then for a poll or two (the TV's input service reports stale
+            // state). Acting on every flip popped the phone keyboard open and shut, cleared what
+            // was typed and shifted the layout under the finger, so a change must hold for several polls.
+            val next = KeyboardDebounce.next(_keyboard.value, shown, agree)
+            agree = next.second
+            _keyboard.value = next.first
+        }
     }
 
     fun onTextChanged(current: String) {
@@ -192,6 +206,8 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
 
     fun enter() = controller.enter()
 
+    fun search(query: String, packageName: String, label: String) = controller.search(query, packageName, label)
+
     // --- Layout customization ---------------------------------------------------------------
 
     fun toggle(id: String) = edit { it.toggled(id) }
@@ -203,6 +219,24 @@ class FireViewModel(application: Application) : AndroidViewModel(application) {
     fun addApp(packageName: String, label: String) = edit { it.withApp(packageName, label) }
 
     fun resetLayout() = edit { FireLayout.DEFAULT }
+
+    fun toggleWidget(id: String) = editWidget { it.toggled(id) }
+
+    fun moveWidget(id: String, delta: Int) = editWidget { it.moved(id, delta) }
+
+    fun removeWidgetApp(id: String) = editWidget { it.without(id) }
+
+    fun resetWidget() = editWidget { FireLayout.DEFAULT }
+
+    private fun editWidget(transform: (FireLayout) -> FireLayout) {
+        val updated = transform(_widgetLayout.value)
+        if (updated == _widgetLayout.value) return
+        _widgetLayout.value = updated
+        viewModelScope.launch(Dispatchers.IO) {
+            settings.setWidgetLayout(updated)
+            FireWidgetProvider.refreshAll(app)
+        }
+    }
 
     private fun edit(transform: (FireLayout) -> FireLayout) {
         val updated = transform(_layout.value)

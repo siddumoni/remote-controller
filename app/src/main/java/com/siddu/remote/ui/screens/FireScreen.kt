@@ -70,6 +70,7 @@ fun FireScreen(
     onTextChange: (String) -> Unit,
     onEnter: () -> Unit,
     onTypingReset: () -> Unit,
+    onSearch: (query: String, packageName: String, label: String) -> Unit = { _, _, _ -> },
 ) {
     if (endpoint.isNotEmpty()) {
         androidx.compose.runtime.LaunchedEffect(endpoint, paired) {
@@ -98,6 +99,11 @@ fun FireScreen(
         FireStatusPanel(endpoint, event, paired)
         Spacer(Modifier.height(12.dp))
         TypingField(keyboardShown, onTextChange, onEnter, onTypingReset)
+        Spacer(Modifier.height(10.dp))
+        VoiceSearch(
+            targets = layout.entries.filter { it.kind == com.siddu.remote.fire.FireEntryKind.APP }.map { it.key to it.title },
+            onSearch = onSearch,
+        )
         Spacer(Modifier.height(18.dp))
 
         val blocks = FireGrid.blocks(layout)
@@ -276,4 +282,67 @@ private fun TypingField(
             .fillMaxWidth()
             .focusRequester(focus),
     )
+}
+
+/** Speak a search: the phone's speech recogniser turns it into text and the TV runs it inside the chosen app. */
+@Composable
+private fun VoiceSearch(targets: List<Pair<String, String>>, onSearch: (String, String, String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var target by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var problem by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val current = targets.firstOrNull { it.first == target } ?: targets.firstOrNull()
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val spoken = result.data
+            ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+            .orEmpty()
+        if (result.resultCode == android.app.Activity.RESULT_OK && spoken.isNotBlank() && current != null) {
+            problem = null
+            onSearch(spoken, current.first, current.second)
+        }
+    }
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        androidx.compose.foundation.layout.Box {
+            androidx.compose.material3.TextButton(onClick = { open = true }, enabled = targets.isNotEmpty()) {
+                Text("Search in: ${current?.second ?: "no apps"}")
+            }
+            androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                targets.forEach { (pkg, name) ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(name) },
+                        onClick = { target = pkg; open = false },
+                    )
+                }
+            }
+        }
+        androidx.compose.material3.FilledIconButton(
+            enabled = current != null,
+            onClick = {
+                val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(
+                        android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                    )
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Search ${current?.second}")
+                try {
+                    launcher.launch(intent)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    problem = "No voice input app found on this phone."
+                }
+            },
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(com.siddu.remote.R.drawable.ic_mic),
+                contentDescription = "Voice search",
+            )
+        }
+    }
+    problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
 }

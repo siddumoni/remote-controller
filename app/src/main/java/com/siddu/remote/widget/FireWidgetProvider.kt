@@ -141,7 +141,7 @@ class FireWidgetProvider : AppWidgetProvider() {
             )
 
         fun buildViews(context: Context): RemoteViews {
-            val layout = SidduRemoteApp.graph(context).fireSettings.layout()
+            val layout = SidduRemoteApp.graph(context).fireSettings.widgetLayout()
             val views = RemoteViews(context.packageName, R.layout.widget_fire)
             views.removeAllViews(R.id.fire_rows)
             val rows = FireGrid.widgetRows(layout)

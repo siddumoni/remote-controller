@@ -59,6 +59,25 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     val lastEvent: StateFlow<SendEvent?> = controller.events
 
+    private val _widgetHidden = MutableStateFlow<Set<String>>(emptySet())
+    val widgetHidden: StateFlow<Set<String>> = _widgetHidden.asStateFlow()
+
+    fun toggleWidgetButton(command: RemoteCommand) = editWidget {
+        if (command.name in it) it - command.name else it + command.name
+    }
+
+    fun resetWidgetButtons() = editWidget { emptySet() }
+
+    private fun editWidget(transform: (Set<String>) -> Set<String>) {
+        val updated = transform(_widgetHidden.value)
+        if (updated == _widgetHidden.value) return
+        _widgetHidden.value = updated
+        viewModelScope.launch(Dispatchers.IO) {
+            settings.setWidgetHidden(updated)
+            com.siddu.remote.widget.RemoteWidgetProvider.refreshAll(getApplication())
+        }
+    }
+
     private val _tvLayout = MutableStateFlow(com.siddu.remote.remote.TvLayout.DEFAULT)
     val tvLayout: StateFlow<com.siddu.remote.remote.TvLayout> = _tvLayout.asStateFlow()
 
@@ -80,6 +99,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             _hardware.value = HardwareInfo(graph.transmitter.hasHardware, graph.transmitter.carrierRanges())
             _profile.value = registry.profile(settings.selectedProfileId())
             _tvLayout.value = settings.tvLayout()
+            _widgetHidden.value = settings.widgetHidden()
             loadCalibration(_calibration.value.command)
         }
     }

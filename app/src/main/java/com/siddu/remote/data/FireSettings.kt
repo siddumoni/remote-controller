@@ -11,6 +11,10 @@ interface FireSettings {
     fun layout(): FireLayout
     fun setLayout(layout: FireLayout)
 
+    /** The Fire TV home-screen widget has its own layout, separate from the app screen. */
+    fun widgetLayout(): FireLayout
+    fun setWidgetLayout(layout: FireLayout)
+
     /** Fast (sendevent) key profile, or null when fast mode is off. */
     fun fast(): FireFastProfile?
     fun setFast(profile: FireFastProfile?)
@@ -37,6 +41,12 @@ class SharedPrefsFireSettings(context: Context) : FireSettings {
         prefs.edit().putString(KEY_LAYOUT, layout.serialize()).apply()
     }
 
+    override fun widgetLayout(): FireLayout = FireLayout.deserialize(prefs.getString(KEY_WIDGET_LAYOUT, null))
+
+    override fun setWidgetLayout(layout: FireLayout) {
+        prefs.edit().putString(KEY_WIDGET_LAYOUT, layout.serialize()).apply()
+    }
+
     override fun token(): String? = prefs.getString(KEY_TOKEN, null)
 
     override fun setToken(token: String?) {
@@ -58,7 +68,8 @@ class SharedPrefsFireSettings(context: Context) : FireSettings {
         private const val KEY_TOKEN = "lightning_token"
         const val PREFS_NAME = "siddu_remote_fire"
         private const val KEY_ENDPOINT = "endpoint"
-        private const val KEY_LAYOUT = "layout_v3"
+        private const val KEY_LAYOUT = "layout_v4"
+        private const val KEY_WIDGET_LAYOUT = "widget_layout_v1"
     }
 }
 
@@ -91,5 +102,13 @@ class InMemoryFireSettings(
 
     override fun setLayout(layout: FireLayout) {
         this.layout = layout
+    }
+
+    @Volatile private var widget: FireLayout = FireLayout.DEFAULT
+
+    override fun widgetLayout(): FireLayout = widget
+
+    override fun setWidgetLayout(layout: FireLayout) {
+        widget = layout
     }
 }

@@ -50,6 +50,20 @@ class FireControllerTest {
     }
 
     @Test
+    fun `a Fire TV that moved to a new address is found again and used`() {
+        val settings = InMemoryFireSettings(endpoint = "192.168.1.20").also { it.setToken("tok") }
+        val api = MockLightningApi().also { it.reachable = { h -> h == "192.168.1.77" } }
+        var announced: String? = null
+        val c = FireController(MockFireShell(), settings, direct, api, direct, discover = { listOf("192.168.1.77") })
+        c.onEndpointChanged = { announced = it }
+        val result = c.pressNow(FireButton.HOME)
+        assertTrue(result is FireResult.Done)
+        assertEquals("192.168.1.77", settings.endpoint())
+        assertEquals("192.168.1.77", announced)
+        assertEquals("192.168.1.77", api.hosts.last())
+    }
+
+    @Test
     fun `settings opens the settings screen`() {
         val shell = MockFireShell { ShellOutcome.Ok("Starting: Intent { act=android.settings.SETTINGS }", 0) }
         assertEquals(FireResult.Done("Sent Settings"), controller(shell).pressNow(FireButton.SETTINGS))
